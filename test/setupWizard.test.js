@@ -133,6 +133,14 @@ assert.ok(/Invoke-InstallJs 'projects'/.test(wiz) && /cmd === 'projects'/.test(j
   ]).split(/\r?\n/);
   assert.ok(/: impeccable, claude-mem$/.test(tools[3]) && /install\.ps1" setup --project 'C:\\w\\my \$app'$/.test(tools[4]), tools.join('\n'));
   assert.ok(tools[5] === '플러그인: 최소 버전보다 낮음' && tools[6] === 'claude plugin update x', tools.join('\n'));
+  // claude-md(KI-11): '@@claudemd append'면 '규칙 파일 그대로 둠' 줄만(묶지 않음), 그 줄이 없으면(파일 없음) '프로젝트 폴더 준비'로 + 쉬운 말
+  const cmd = runPs([
+    fnText('Get-GroupOf'), fnText('Get-FriendlyLine'),
+    "foreach ($s in 'append', 'create', $null) { $St = @{ ClaudeMd = $s }; \"[$(Get-GroupOf 'claude-md' $null)]\" }",
+    "(Get-FriendlyLine @{ id = 'claude-md' } '프로젝트 폴더 준비').Head",
+  ]).split(/\r?\n/);
+  assert.deepStrictEqual(cmd.slice(0, 3), ['[]', '[folder]', '[folder]'], cmd.join('\n'));
+  assert.ok(/CLAUDE\.md\)이 없습니다/.test(cmd[3]), cmd.join('\n'));
   assert.ok(/: VS Code, Claude Code$/.test(tools[0]) && !/Git|Node/.test(tools[0]), tools.join('\n'));
   assert.ok(/새로 열어/.test(tools[1]) && !/setup을 다시/.test(tools[1]), tools.join('\n'));
   assert.strictEqual(tools[2], 'powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\\.wy-tools\\wy-ops\\current\\install.ps1" doctor --project \'C:\\w\\my $app\'', '붙여 넣는 명령의 경로는 작은따옴표($가 풀리지 않게)');
