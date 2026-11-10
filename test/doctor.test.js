@@ -55,6 +55,7 @@ function makePc(name, { home: homeName = 'home' } = {}) {
   const skillOverrides = Object.fromEntries(require('../lib/init').contextStandard({ roles }).skillsOff.map((id) => [id, 'off']));
   json(path.join(repo, '.claude', 'settings.json'), { worktree: { bgIsolation: 'none' }, autoCompactWindow: 200000, enabledPlugins: { 'ecc@ecc': false, 'claude-mem@thedotmack': false, 'prompts.chat@prompts.chat': false }, skillOverrides, disableClaudeAiConnectors: true });
   write(path.join(repo, '.claude', 'agents', 'X-commit.md'), '# X-commit\n경로는 ~/.claude/wy-approvals\n');
+  write(path.join(repo, 'CLAUDE.md'), `# p\n\n${require('../lib/quickstart').SECTION_MARK}\n`);
   write(path.join(repo, '.gitignore'), ['node_modules', '.claude/settings.local.json', '.claude/wy-ops.local.json', '.claude/*.bak-*', '.claude/worktrees/'].join('\n') + '\n');
   const approvalsRoot = path.join(home, '.claude', 'wy-approvals', 'p');
   fs.mkdirSync(approvalsRoot, { recursive: true });
@@ -209,6 +210,19 @@ try {
     pc.state.gitUser = 'user.email';
     r = byId(doctor.checkAll(pc.opts))['git-user'];
     assert.ok(r.level === 'warn' && r.detail.startsWith('user.email 비어') && r.fix === 'git config --global user.email "<이메일>"', JSON.stringify(r));
+  }
+
+  // 3-2. CLAUDE.md(KI-11): 절 있음 ok(기본 고정본), 절 없음 warn, 파일 없음 fail. 안내에 CLAUDE.part.md 경로
+  {
+    const pc = makePc('claudemd');
+    const file = path.join(pc.repo, 'CLAUDE.md');
+    assert.strictEqual(byId(doctor.checkAll(pc.opts))['claude-md'].level, 'ok');
+    fs.writeFileSync(file, '# 내 규칙\n');
+    let r = byId(doctor.checkAll(pc.opts))['claude-md'];
+    assert.ok(r.level === 'warn' && r.fix.includes('.claude/ops/CLAUDE.part.md'), JSON.stringify(r));
+    fs.unlinkSync(file);
+    r = byId(doctor.checkAll(pc.opts))['claude-md'];
+    assert.ok(r.level === 'fail' && r.fix.includes('.claude/ops/CLAUDE.part.md') && r.fix.includes('init'), JSON.stringify(r));
   }
 
   // 4. 설치본: 없음·커밋 다름
