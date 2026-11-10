@@ -61,6 +61,7 @@ try {
   assert.ok(R(P, '.claude/skills/pm-ops/SKILL.md').includes('프로젝트 부록 — sandbox'), 'gen-skill이 부록을 붙임');
   assert.ok(fs.existsSync(path.join(P, '.claude/skills/pm-ops/scripts/session.ps1')), 'session.ps1 생성');
   assert.strictEqual(R(P, 'CLAUDE.md'), '# 내 프로젝트\n', 'CLAUDE.md는 고치지 않음');
+  assert.strictEqual(r1.claudeMdState, 'append', '있는데 절 없음');
   assert.ok(r1.claudeMd.includes('| `SB-commit` | 커밋 전담 |'), 'CLAUDE.md에 넣을 역할 표');
   assert.deepStrictEqual(r1.gitignoreAdded, ['.claude/settings.local.json', '.claude/*.bak-*', '.claude/worktrees/'], '빠진 줄만(worktree 폴더 포함: claude -w가 gitlink로 커밋되지 않게)');
   assert.strictEqual(R(P, '.gitignore').split('.claude/wy-ops.local.json').length, 2, '있는 줄은 다시 넣지 않음');
@@ -91,8 +92,15 @@ try {
   // 4a. worktree 켜고 끄기(INS-04): 고르지 않으면 키 없음(= 켬), 새 설정은 고른 값, 있는 설정은 값이 없을 때만 적고(.bak) 있으면 덮지 않음
   assert.strictEqual(ops.worktree, undefined, '고르지 않으면 적지 않음');
   const N = path.join(tmp, 'n');
-  init({ project: N, name: 'n', prefix: 'N-', worktree: false, templatesDir: T });
+  const rn = init({ project: N, name: 'n', prefix: 'N-', worktree: false, templatesDir: T });
   assert.deepStrictEqual(JSON.parse(R(N, '.claude/wy-ops.json')).worktree, { enabled: false });
+  // 4-1. CLAUDE.md가 없으면 '# 이름' + 절로 만든다(KI-11, quickstart와 같은 모양). 절이 이미 있으면 그대로(present)
+  assert.strictEqual(rn.claudeMdState, 'create');
+  assert.strictEqual(R(N, 'CLAUDE.md'), `# n\n\n${rn.claudeMd.trim()}\n`);
+  const { SECTION_MARK } = require('../lib/quickstart');
+  fs.writeFileSync(path.join(N, 'CLAUDE.md'), `# n\n\n${SECTION_MARK}\n`);
+  assert.strictEqual(init({ project: N, name: 'n', prefix: 'N-', templatesDir: T }).claudeMdState, 'present');
+  assert.strictEqual(R(N, 'CLAUDE.md'), `# n\n\n${SECTION_MARK}\n`, '있으면 고치지 않음');
   const r6 = init({ project: Q, name: 'q', prefix: 'Q-', worktree: false, templatesDir: T });
   assert.strictEqual(r6.files.find((f) => f.file === '.claude/wy-ops.json').action, 'filled');
   assert.deepStrictEqual(JSON.parse(R(Q, '.claude/wy-ops.json')), { ...JSON.parse(before), worktree: { enabled: false } }, '다른 값은 그대로');
