@@ -6,7 +6,7 @@
 - [README.md](README.md): 개요, 요구 환경, 빠른 시작, 역할·스택·함께 까는 도구
 - [NEW-PC.md](NEW-PC.md): 새 PC에서 사람이 직접 할 일(로그인, 옮길 것, 역할별 준비)
 - [vscode/README.md](vscode/README.md): 카드 요청 파일 형식(세션이 카드를 올릴 때 쓰는 규칙)
-- 프로젝트 `CLAUDE.md`: 세션 역할과 작업 규칙의 원본(`init`이 넣을 절을 만들어 줍니다)
+- 프로젝트 `CLAUDE.md`: 세션 역할과 작업 규칙의 원본(없으면 `init`이 운영 도구 절을 넣어 만들고, 있으면 붙일 절을 `.claude/ops/CLAUDE.part.md`로 남깁니다)
 
 읽는 순서: 처음이면 1~3장(한눈에 보기·팀이 일하는 흐름·설치), 매일 쓸 때는 4~7장, 역할을 바꿀 때는 8장, 패키지를 고치거나 배포할 때는 9~10장.
 
@@ -173,10 +173,10 @@ pm 자신(0.10.0부터 세션 현황 **[pm 교체]** 한 번):
 | 4 Claude 로그인 | `claude auth login`이 브라우저를 열고, 마법사가 2초마다 로그인 여부를 확인합니다. 건너뛸 수 없음 | 브라우저에서 로그인 |
 | 5 GitHub 로그인 | 확인 코드를 크게 보여 주고 github.com/login/device를 엽니다. 로그인되면 `gh auth setup-git`. [나중에 하기] 가능(마침 화면 노랑 + 할 일 카드) | 코드 입력 |
 | 6 폴더 사용 허락 | [허락하기] → `install.js trust`가 `~/.claude.json`에 그 폴더의 허락을 기록(쓰기 전 `~/.claude.json.wy-ops-backup`). 실패하면 [Claude 창 열기]로 사람이 Yes를 고르고, 마법사가 기록을 확인하면 넘어갑니다 | (실패 때만) Yes |
-| 7 마침 | `doctor --json --todos` 결과를 프로그램 설치·프로젝트 폴더 준비·함께 까는 도구·Claude 로그인·GitHub 로그인·폴더 사용 허락 여섯 줄로 요약. 남은 것은 줄마다 [지금 하기]. 빠진 도구·플러그인(missing)은 점검이 실패여도 '함께 까는 도구' 줄에 주의로만 두고 pm 시작을 막지 않습니다. 남은 일 [자세히]에 빠진 이름과 다시 받는 명령(설치본 `install.ps1 setup --project <폴더>`, 이미 있는 것은 건너뜀)이 나옵니다. **[pm 시작하고 VS Code 열기]**(0.10.0): `session.ps1 start-pm latest`로 pm을 백그라운드로 띄운 뒤 VS Code를 엽니다(pm이 안 떠도 VS Code는 열고, 세션 현황 [pm 시작]으로 이어서). [VS Code만 열기]는 pm 없이. Claude 로그인·폴더 허락이 안 됐으면 [VS Code 열기]만 | 남은 것만 |
+| 7 마침 | `doctor --json --todos` 결과를 프로그램 설치·프로젝트 폴더 준비·함께 까는 도구·Claude 로그인·GitHub 로그인·폴더 사용 허락 여섯 줄로 요약. 남은 것은 줄마다 [지금 하기]. 빠진 도구·플러그인(missing)은 점검이 실패여도 '함께 까는 도구' 줄에 주의로만 두고 pm 시작을 막지 않습니다. 남은 일 [자세히]에 빠진 이름과 다시 받는 명령(설치본 `install.ps1 setup --project <폴더>`, 이미 있는 것은 건너뜀)이 나옵니다. **[pm 시작하고 VS Code 열기]**(0.10.0): `session.ps1 start-pm latest`로 pm을 백그라운드로 띄운 뒤 VS Code를 엽니다. claude daemon이 없으면 pm 시작 전에 따로(숨긴 창) 먼저 띄웁니다. 90초가 넘으면 기다림만 그만두고(pm은 죽이지 않음) '아직 뜨는 중일 수 있음'과 [명령 복사]를 보여 줍니다. 다른 단계로 가거나 창을 닫아도 같습니다(pm이 안 떠도 VS Code는 열고, 세션 현황 [pm 시작]으로 이어서). [VS Code만 열기]는 pm 없이. Claude 로그인·폴더 허락이 안 됐으면 [VS Code 열기]만 | 남은 것만 |
 
 - 기록은 `%TEMP%\wy-ops-setup-<시각>.log`에 남고 [로그 저장…]으로 바탕화면에 복사합니다.
-- 설치 중 [취소]는 지금 설치하던 프로그램이 끝난 뒤 닫습니다. 다시 실행하면 빠진 것만 채웁니다.
+- 설치 중 [취소]는 지금 설치하던 프로그램이 끝난 뒤 닫습니다. 그 사이 창을 다시 닫으면 '지금 멈출까요?'를 확인받고 설치하던 프로그램까지 바로 멈춥니다(덜 깔릴 수 있음). 다시 실행하면 빠진 것만 채웁니다.
 - 화면 배율(125·150%)을 따라 커집니다. 화면 확인용: `powershell -STA -File scripts\setup-wizard.ps1 -Shots <폴더> [-Scale 1.5]`(가짜 출력으로 화면 상태를 PNG로 저장), `-Demo`(가짜 출력으로 창을 띄움, 아무것도 설치·기록하지 않음).
 - 스택은 고르지 않습니다(폴더를 보고 알아냄, 3-0b 3/6). 고급 설정의 '검증 명령 [알아보기]'로 미리 봅니다. 틀리면 설치 뒤 `.claude/wy-ops.json`의 `verify`를 고치고 `install.ps1 gen`.
 - 마법사가 쓰는 명령: `install.js trust --project <폴더> [--check]`(허락 기록·확인, JSON 한 줄), `doctor --json --todos`, `quickstart --progress --no-finish`.
@@ -239,7 +239,7 @@ pm 자신(0.10.0부터 세션 현황 **[pm 교체]** 한 번):
    - 만드는 것: `.claude/wy-ops.json`, 역할 원본(`.claude/ops/`)·역할 파일(`.claude/agents/`), pm-ops 스킬, `.gitignore` 줄(`.claude/worktrees/` 포함), `settings.local.json`, `.claude/settings.json`의 `worktree.bgIsolation: "none"`(값이 없을 때만, 백그라운드 역할 세션이 Claude Code의 따로 격리 없이 정해진 폴더를 고치려면 필요).
    - doctor '공용 워킹트리' 줄이 이 값을 봅니다. 없으면 주의로 알리고, `init`을 다시 실행하거나(있는 파일·값은 덮지 않고 이 값만 더함. 검증 명령(verify)이 없는 설정이면 그것도 더함) `.claude/settings.json`에 `"worktree": { "bgIsolation": "none" }`을 손으로 넣으라고 안내합니다. `update`도 이 값이 비어 있으면 채웁니다(있는 값은 그대로).
    - 이미 있는 파일은 덮지 않습니다. 예외: `verify`가 없는 `wy-ops.json`에는 검증 부분만 더하고 `.bak-<시각>`을 남깁니다.
-2. 출력 끝의 **CLAUDE.md에 넣을 절**을 복사해 그 프로젝트 `CLAUDE.md`에 붙입니다(자동으로 고치지 않습니다). '작업 원칙' 절을 빼려면 `init`에 `--no-principles`.
+2. `CLAUDE.md`가 없으면 `init`이 `# <이름>` + 운영 도구 절로 만듭니다. 이미 있으면 고치지 않고 출력 끝에 **CLAUDE.md에 넣을 절**을 보여 주니(같은 내용: `.claude/ops/CLAUDE.part.md`) 그 프로젝트 `CLAUDE.md` 끝에 붙여 넣습니다(있던 경우만). 절이 이미 들어 있으면 그대로 둡니다. '작업 원칙' 절을 빼려면 `init`에 `--no-principles`.
 3. 신뢰 안내가 나오면 그 폴더 터미널에서 `claude` → Yes → `/exit`.
 4. 그 폴더를 VS Code로 열고 `Developer: Reload Window`.
 5. 확인: `<설치> doctor --project .`
@@ -485,6 +485,7 @@ rollback은 설치본(current)만 바꿉니다. 껍데기 확장 내용이 다�
 | WY Ops 아이콘·승인 센터가 안 뜸 | 확장이 설치본을 못 찾음 | `doctor` → '설치본'이 FAIL이면 `<설치> setup` → Reload. 그래도 안 되면 `<설치> rollback` → Reload |
 | doctor '개발 연결 중' | `deploy --dev`로 작업 사본을 연결해 둠 | 개발 중이면 정상. 풀려면 `<설치> deploy` |
 | doctor '공용 워킹트리' 주의 | `.claude/settings.json`에 `worktree.bgIsolation`이 없음(0.13.0 전에 `init`한 프로젝트). 백그라운드 역할 세션이 공용 워킹트리 파일을 고치지 못함 | doctor 안내대로 `init`(또는 `update`)을 다시 실행하거나, 사용자가 `.claude/settings.json`에 `"worktree": { "bgIsolation": "none" }`을 넣음 → 역할 세션을 다시 띄움 |
+| doctor 'CLAUDE.md' FAIL·주의 | FAIL: `CLAUDE.md`가 없음. 주의: 있지만 운영 도구 절이 없음. 역할 세션이 역할 표·커밋·보고 규칙을 모름 | FAIL이면 doctor 안내대로 `<설치> init … --yes`를 다시 실행(없으면 만들어 줌)하거나 `.claude/ops/CLAUDE.part.md` 내용으로 `CLAUDE.md`를 만듦. 주의면 사용자가 그 내용을 `CLAUDE.md` 끝에 붙여 넣음 → 역할 세션을 다시 띄움 |
 | doctor '검증 명령' 주의 | `wy-ops.json`의 `verify`가 비었거나, `{ 폴더: 명령 }`의 폴더가 없음 | `<설치> detect --apply`로 다시 알아내 채움(`.claude/wy-ops.json`의 `verify`를 직접 고쳐도 됨) → `<설치> gen` |
 | doctor '버전 고정' 주의 | 설치본 버전이 `wy-ops.json`의 `wyOpsVersion`과 다름 | 프로젝트가 정한 버전으로 맞추거나(`update`·`rollback`), 사용자가 `wyOpsVersion`을 고침 |
 | 공백·한글 경로 경고 | 홈·저장소 경로에 공백·한글 | 동작은 하지만 문제가 생기면 `doctor` 결과를 pm에 전달 |
