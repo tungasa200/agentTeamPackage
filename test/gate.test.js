@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const { rmTree } = require('../lib/fsx');
 const deploy = require('../lib/deploy');
-const { runGate, writeReport, defaultOut, doctorFails } = require('../lib/gate');
+const { runGate, writeReport, defaultOut, doctorFails, defaultExec } = require('../lib/gate');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wy-gate-'));
 try {
@@ -51,10 +51,11 @@ try {
         calls.push(`doctor:${path.basename(proj)}:${from}`);
         const phase = deploy.currentTarget(dir) === '0.2.0-new0002' ? 'after' : 'before';
         const fails = (opt.fails && opt.fails[`${path.basename(proj)}:${phase}`]) || [];
-        if (opt.badJson && phase === 'after') return { ...ok, stdout: '오류' };
-        return { ...ok, stdout: JSON.stringify([{ level: 'ok', title: 'a' }, ...fails.map((t) => ({ level: 'fail', title: t }))]) };
+        if ((opt.badJson && phase === 'after') || (opt.badBefore && phase === 'before')) return { ...ok, stdout: '오류' };
+        // 제목은 버전마다 바뀔 수 있다('훅 5종' → '훅 4종'): 비교는 id로
+        return { ...ok, stdout: JSON.stringify([{ id: 'a', level: 'ok', title: 'a' }, ...fails.map((t) => ({ id: t, level: 'fail', title: `${t} (${phase})` }))]) };
       }
-      calls.push(`${sub}${proj ? `:${path.basename(proj)}` : ''}${sub === 'rollback' ? `:${rest[0]}` : ''}:${from}${rest.includes('--yes') ? ':yes' : ''}`);
+      calls.push(`${sub}${proj ? `:${path.basename(proj)}` : ''}${sub === 'rollback' ? `:${rest[0]}` : ''}:${from}${rest.includes('--yes') ? ':yes' : ''}${rest.includes('--no-redeploy') ? ':noredeploy' : ''}`);
       if (sub === 'deploy') {
         if (opt.deployFail) return { status: 1, stdout: '', stderr: '배포 실패: x' };
         version('0.2.0-new0002', opt.wrongCommit ? 'zzz9999' : 'new0002', '2026-12-15T00:00:00Z');
@@ -81,7 +82,7 @@ try {
   // 성공: 메모리 → 시험(HEAD 사본) → 직전 기록 → doctor 기준 → deploy(패키지 코드) → gen → setup --yes(새 설치본 코드) → doctor
   let { r, calls } = gate({});
   assert.strictEqual(r.result, 'deployed', JSON.stringify(r, null, 1));
-  assert.deepStrictEqual(calls, ['archive', 'test@copy', 'doctor:repo:cur', 'doctor:other:cur', 'deploy:pkg', 'gen:repo:cur', 'setup:repo:cur:yes', 'doctor:repo:cur', 'doctor:other:cur'], calls.join(' '));
+  assert.deepStrictEqual(calls, ['archive', 'test@copy', 'doctor:repo:cur', 'doctor:other:cur', 'deploy:pkg', 'gen:repo:cur', 'setup:repo:cur:yes:noredeploy', 'doctor:repo:cur', 'doctor:other:cur'], calls.join(' '));
   assert.strictEqual(r.previous, '0.1.0-old0001');
   assert.strictEqual(r.deployed, '0.2.0-new0002');
   assert.strictEqual(r.commit, 'new0002');
@@ -90,7 +91,13 @@ try {
   assert.ok(!calls.some((c) => /^(gen|setup):other/.test(c)), '다른 프로젝트는 gen·setup 안 함(D-50)');
   // 배포 전부터 있던 FAIL은 새 FAIL이 아님
   ({ r } = gate({ fails: { 'other:before': ['옛 가드'], 'other:after': ['옛 가드'] } }));
-  assert.strictEqual(r.result, 'deployed', '배포 전부터 있던 FAIL은 통과');
+  assert.strictEqual(r.result, 'deployed', '배포 전부터 있던 FAIL은 통과(제목이 바뀌어도 id로)');
+  // 배포 전 doctor를 못 읽었으면 되돌리지 않고 deployed-unchecked로 올림. 배포 뒤 FAIL이 없으면 그냥 deployed
+  ({ r } = gate({ badBefore: true }));
+  assert.strictEqual(r.result, 'deployed');
+  ({ r } = gate({ badBefore: true, fails: { 'other:after': ['옛 가드'] } }));
+  assert.strictEqual(r.result, 'deployed-unchecked', JSON.stringify(r.steps));
+  assert.ok(r.notes.some((n) => /배포 전 doctor를 읽지 못해 .*옛 가드/.test(n)), r.notes.join('\n'));
 
   // 메모리 부족: 아무것도 하지 않고 미룸
   ({ r, calls } = gate({}, { free: () => 300 }));
@@ -146,7 +153,11 @@ try {
   assert.deepStrictEqual(r.steps.filter((s) => s.name.startsWith('전체 시험')).map((s) => s.name), ['전체 시험 (a)', '전체 시험 (b)']);
 
   // doctor 출력 읽기, 결과 JSON 쓰기
-  assert.deepStrictEqual(doctorFails('앞 줄\n[{"level":"fail","title":"x"},{"level":"warn","title":"y"}]'), ['x']);
+  assert.deepStrictEqual(doctorFails('앞 줄\n[{"id":"x","level":"fail","title":"훅 5종"},{"id":"y","level":"warn","title":"y"}]'), ['x']);
+  assert.deepStrictEqual(doctorFails('[{"level":"fail","title":"옛 doctor"}]'), ['옛 doctor'], 'id 없는 옛 doctor는 제목으로');
+  // 실제 실행기: 출력은 파일로 받아 돌려준다(시간 제한 때 손자 프로세스가 파이프를 쥐어도 돌아오게)
+  const e = defaultExec(process.execPath, ['-e', "process.stdout.write('가'); process.stderr.write('나'); process.exit(3)"]);
+  assert.deepStrictEqual([e.status, e.stdout, e.stderr], [3, '가', '나']);
   assert.strictEqual(doctorFails('없음'), null);
   const out = defaultOut(path.join(tmp, 'home'), new Date('2026-12-15T01:02:03Z'));
   assert.strictEqual(out, path.join(tmp, 'home', '.claude', 'wy-ops-reports', 'gate-20261215-010203.json'));

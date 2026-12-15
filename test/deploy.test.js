@@ -102,6 +102,13 @@ try {
   const rb3 = rollback({ dir, name: r3.name });
   assert.deepStrictEqual([rb3.from, rb3.to], [r5.name, r3.name]);
   assert.notStrictEqual(rb3.stubHash, r5.stubHash, '껍데기가 다른 버전으로 가면 해시가 다름(설치 쪽이 다시 깖)');
+  // 5-3. 정리는 배포 직전 current(되돌릴 곳)를 남긴다: 가장 옛것 r3으로 되돌린 뒤 새로 배포해도 r3은 지우지 않음
+  put('x.txt', '5');
+  commit('v5');
+  const r6 = deploy({ dir, pkg, keep: 3 });
+  assert.deepStrictEqual([r6.previous, r6.removed], [r3.name, []], '되돌릴 곳은 정리하지 않음');
+  assert.ok(fs.existsSync(path.join(dir, r3.name, 'deployed.json')));
+  rollback({ dir, name: r3.name });
   assert.strictEqual(ROLLBACK_NOTES.length, 2);
   assert.deepStrictEqual(list(path.join(tmp, 'none')), [], '설치 폴더가 없으면 빈 목록');
 
