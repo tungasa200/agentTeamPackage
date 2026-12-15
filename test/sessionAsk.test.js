@@ -87,6 +87,9 @@ try {
   fs.writeFileSync(path.join(reports, 'voice-latest.txt'), '오늘 로그인 화면 글씨를 키웠고, 손 필요는 없습니다.\n');
   out = ps(['voice']);
   assert.strictEqual(out.trim(), '오늘 로그인 화면 글씨를 키웠고, 손 필요는 없습니다.', out);
+  // 남는 인수는 ask만 받는다. 다른 명령은 예전처럼 오류(조용히 버리지 않음)
+  out = ps(['voice', 'r', 'p', 'extra']); // Role·Prompt 자리 뒤에 남는 인수
+  assert.ok(/RuntimeException/.test(out) && /: extra/.test(out) && !out.includes('오늘 로그인'), out); // throw 글은 콘솔 코드 페이지로 나와 한글 대신 오류 종류로 본다
 
   // 6. namespace가 없거나 알맞지 않으면 승인 폴더(approvalStore rootFor)처럼 바탕 폴더 바로 아래
   write([{ id: 'pm1', name: 'AB-pm', kind: 'background', status: 'idle', pid: 11, startedAt: 1, sessionId: 's1' }]);

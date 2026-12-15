@@ -30,6 +30,8 @@
 #   status·rev-list·show-ref·branch --show-current·worktree prune·worktree remove(wt-clean)뿐이다(고정 목록)
 #   worktree를 준비하지 못하면(목록에 없는 폴더·의존성 설치 실패 등) 그 역할만 띄우지 않고 throw한다. pm은 그 역할을 '실패'로 기록하고 다른 역할을 계속 띄운다(N11)
 param([Parameter(Mandatory)][ValidateSet('list','health','start','stop','prep','rotate','adopt','pm-cmd','pin','unpin','attach','start-pm','wt-clean','ask','voice')][string]$Cmd, [string]$Role, [string]$Prompt, [switch]$Force, [switch]$B64, [Parameter(ValueFromRemainingArguments)][string[]]$Rest)
+# 남는 인수는 ask 글만 받는다(따옴표 없이 나뉜 낱말). 다른 명령은 예전처럼 오류
+if ($Rest -and $Cmd -ne 'ask') { throw "알 수 없는 인수: $($Rest -join ' ')" }
 
 # claude.exe가 stderr로 진행 문구를 내면 PowerShell 5.1이 'Stop'에서 오류로 끊어 버려 백그라운드 시작이 실패한다
 $ErrorActionPreference = 'Continue'
