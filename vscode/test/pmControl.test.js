@@ -135,6 +135,9 @@ const row = (extra = {}) => ({ name: 'AB-pm', alive: true, view: 'input', contex
     t.tick(5000);
     t.pm.observe([bg('bbbb2222', 's2', 10), bg('cccc3333', 's3', 20)], row());
     assert.strictEqual(t.pm.view().step, 2, '새 pm 뜸 → 이전 pm 멈춤 기다림');
+    t.tick(4 * 60 * 1000);
+    t.pm.observe([bg('bbbb2222', 's2', 10), bg('cccc3333', 's3', 20)], row());
+    assert.ok(t.pm.view().step === 2 && t.pm.view().mode === 'rotating', '새 pm이 확인한 뒤 멈추므로 4분은 기다림(AUTO N6)');
     t.tick(5000);
     t.pm.observe([{ ...bg('bbbb2222', 's2', 10), pid: undefined }, bg('cccc3333', 's3', 20)], row({ contextTokens: 30000 }));
     v = t.pm.view();

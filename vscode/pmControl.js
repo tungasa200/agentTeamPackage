@@ -2,7 +2,7 @@
 // sessionsView가 세션을 읽을 때마다 observe(pm의 claude agents 항목, pm 상태 줄)를 부르고, view()를 webview에 보낸다.
 //   [pm 시작]  session.ps1 start-pm latest(가장 최근 pm 인수인계). 60초 안에 백그라운드 pm이 안 뜨면 오류
 //   [붙기]     통합 터미널 '<pm> 붙기'에서 session.ps1 attach <pm>(살아 있으면 그 터미널을 다시 보여 줌)
-//   [pm 교체]  붙기 터미널에 ROTATE_TEXT를 넣으면 pm이 스스로 저장 → start-pm -Force → 이전 pm stop을 한다(반자동).
+//   [pm 교체]  붙기 터미널에 ROTATE_TEXT를 넣으면 pm이 스스로 저장 → start-pm -Force, 새 pm이 시작을 확인한 뒤 이전 pm을 stop한다(반자동, AUTO N6).
 //              이 줄은 그 진행을 4단계로 지켜본다. 진행은 workspaceState에 두어 창을 닫았다 열어도 이어서 본다
 //   [멈춤]     확인 창(Enter = 취소) 뒤 session.ps1 stop <pm>
 // vscode·명령 실행·시계는 주입한다(test/pmControl.test.js).
@@ -15,8 +15,8 @@ const { transcriptFile, thresholds } = require('./contextSize');
 
 const SESSION_PS1 = path.join('.claude', 'skills', 'pm-ops', 'scripts', 'session.ps1');
 const terminalName = (role) => `${role} 붙기`;
-// pm 교체: 붙기 터미널에 넣는 문구. pm이 pm-ops 절차(저장 → start-pm -Force → 이전 자신 stop)를 스스로 한다
-const ROTATE_TEXT = 'pm 세션 교체 — 진행 중인 것을 저장하고 start-pm -Force로 새 pm을 띄운 뒤 이전 pm을 멈춰 줘';
+// pm 교체: 붙기 터미널에 넣는 문구. pm이 pm-ops 절차(저장 → start-pm -Force)를 하고, 이전 pm은 새 pm이 멈춘다(AUTO N6)
+const ROTATE_TEXT = 'pm 세션 교체 — 진행 중인 것을 저장하고 start-pm -Force로 새 pm을 띄워 줘. 스스로 멈추지 말고 기다려(새 pm이 시작을 확인한 뒤 이전 pm을 멈춤)';
 
 // 살아 있는 같은 이름 터미널을 보여 주거나 새로 띄운다
 function openTerminal(vscode, { role, folder }) {
@@ -37,7 +37,8 @@ function openTerminal(vscode, { role, folder }) {
 }
 
 const STORE_KEY = 'wyOps.pmRotation';
-const START_LIMIT = 60 * 1000; // [pm 시작]·교체 2~3단계: 이 안에 안 되면 실패
+const START_LIMIT = 60 * 1000; // [pm 시작]·교체 2단계: 이 안에 안 되면 실패
+const STOP_LIMIT = 5 * 60 * 1000; // 교체 3단계: 새 pm이 시작 규칙을 읽고 list로 확인한 뒤 이전 pm을 멈추므로 길게
 const SAVE_LIMIT = 10 * 60 * 1000; // 교체 1단계(저장)는 pm이 하던 턴을 끝낸 뒤라 길다
 const SAVE_SLOW = 30 * 1000; // 이보다 길면 "pm이 하던 일을 마치는 중"
 const NEW_TERMINAL_DELAY = 5000; // 새로 연 붙기 터미널은 attach가 뜬 뒤에 문구를 넣는다
@@ -229,7 +230,7 @@ class PmControl {
         else if (now - r.stepAt > START_LIMIT) fail(`새 pm이 60초 안에 뜨지 않았습니다. ${oldAlive ? '이전 pm은 그대로 일하고 있습니다.' : '이전 pm도 떠 있지 않습니다. [다시 시도]로 새 pm을 띄우세요.'}`);
       } else if (r.step === 2) {
         if (!oldAlive) next();
-        else if (now - r.stepAt > START_LIMIT) fail('이전 pm이 60초 안에 멈추지 않았습니다. 새 pm은 일하고 있고, 지금 pm이 둘 떠 있습니다.');
+        else if (now - r.stepAt > STOP_LIMIT) fail('이전 pm이 5분 안에 멈추지 않았습니다. 새 pm은 일하고 있고, 지금 pm이 둘 떠 있습니다.');
       } else if (r.step === 3) {
         this.reattach();
         next();

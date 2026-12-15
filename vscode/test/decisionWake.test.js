@@ -101,6 +101,35 @@ const tick = (ms = 40) => new Promise((r) => setTimeout(r, ms));
     assert.match(await run(root).p, /- n-1 · commit · approved/, '이름을 몰라 넘기지 않은 줄은 다음 대기가 알림');
   }
 
+  // 4-1. 깨움이 전달되지 않았으면(KI-06) 다음 대기가 한 번만 다시 알린다. 카드를 만들며 기록에 id만 있는 것은 전달로 치지 않는다
+  {
+    const { root, add } = setup();
+    const tr = path.join(root, 'transcript.jsonl');
+    fs.writeFileSync(tr, JSON.stringify({ type: 'assistant', text: '요청 파일 m-1.json 씀' }) + '\n');
+    let stop = false;
+    const go = () => wake.wait({ session_id: SID, transcript_path: tr }, { root, listAgents: agents(), pollMs: 10, parentPid: 0, shouldStop: () => stop });
+    const w = go();
+    await tick();
+    add({ id: 'm-1', kind: 'commit', session: 'XX-a', decision: 'approved' });
+    assert.match(await w, /- m-1 · commit · approved/);
+    assert.ok(JSON.parse(fs.readFileSync(wake.stateFile(root, SID), 'utf8')).pending, '알린 줄을 pending으로 남김');
+    assert.match(await go(), /- m-1 · commit · approved/, '기록에 알림이 없으면 다시 알림');
+    stop = true;
+    assert.strictEqual(await go(), null, '다시 알린 것은 더 확인하지 않음');
+    assert.ok(!JSON.parse(fs.readFileSync(wake.stateFile(root, SID), 'utf8')).pending);
+
+    // 전달된 경우: 기록에 알림 줄이 있으면(JSON 이스케이프 그대로) 다시 알리지 않는다
+    stop = false;
+    const w2 = go();
+    await tick();
+    add({ id: 'm-2', kind: 'push', session: 'XX-a', decision: 'approved' });
+    const text = await w2;
+    fs.appendFileSync(tr, JSON.stringify({ type: 'user', content: text }) + '\n');
+    stop = true;
+    assert.strictEqual(await go(), null, '전달된 알림은 다시 없음');
+    assert.deepStrictEqual(wake.undelivered(path.join(root, 'none.jsonl'), [{ id: 'x', kind: 'commit', decision: 'approved' }]), [], '기록을 못 읽으면 전달로 봄');
+  }
+
   // 5. 부모 세션(CLAUDE_PID)이 없으면 끝난다
   {
     const { root } = setup();

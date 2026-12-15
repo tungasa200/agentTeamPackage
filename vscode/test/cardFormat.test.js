@@ -97,5 +97,14 @@ fs.writeFileSync(path.join(dir, 'r.json'), '{"kind": "commit", ');
 const half = store.readRequest(path.join(dir, 'r.json'), 'r');
 assert.deepStrictEqual([half.fix.what, half.fix.session], ['파일이 JSON이 아니거나 쓰는 중에 읽힘', null], '깨진 JSON');
 
+// E5(AUTO 조사): 전환 전 프로젝트가 쓰는 옛 카드 종류·형식은 그대로 읽힌다(broken이면 그쪽 커밋이 모두 멈춤)
+for (const kind of ['commit', 'push', 'merge', 'branch', 'reset', 'rebase', 'tag-delete']) {
+  const r = read({ kind, session: 'WY-commit', createdAt: '2026-12-01T00:00:00Z', title: kind, command: `git ${kind}`, branch: 'main', files: ['a.js'], ...filled });
+  assert.ok(!r.broken, `${kind}: ${r.broken}`);
+  assert.strictEqual(r.detail, '', 'detail(아침 카드 필드)이 없어도 됨');
+}
+assert.ok(!read(choice).broken, 'choice');
+assert.ok(!read({ kind: 'todo', session: 'WY-commit', steps: ['하기'], ...filled }).broken, 'todo');
+
 fs.rmSync(dir, { recursive: true, force: true });
 console.log('cardFormat: ok');

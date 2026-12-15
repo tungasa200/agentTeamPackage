@@ -9,6 +9,8 @@
 //     세션이 끝나면(claude stop·창 닫기) Claude Code가 대기 프로세스를 함께 끝낸다. 남은 잠금은 pid가 죽었으면 넘겨받는다.
 //   - 한 번 알린 결정은 다시 알리지 않는다: sessions/<sessionId>.wake.json에 decisions.log를 어디까지 읽었는지(offset) 남긴다.
 //     처음 뜬 세션은 로그 끝에서 시작한다(지난 결정을 몰아 알리지 않음). 깨운 턴 동안 들어온 결정은 다음 Stop의 대기가 바로 알린다.
+//   - 깨운 알림이 전달되지 않은 경우(KI-06, AUTO N8): 깨울 때 알린 줄을 pending으로 남기고, 다음 Stop의 대기가
+//     대화 기록 끝부분에 그 알림 줄이 없으면 한 번만 다시 알린다. 대기가 죽은 채 쉬는 세션은 메시지 등으로 한 턴이 돌면 이어서 알린다.
 //   - 세션 이름은 claude agents --json(공식 스크립트용 목록)에서 sessionId로 찾는다. /rename을 따라가도록 결정이 보일 때마다 다시 찾는다.
 // 어떤 오류에도 세션을 막지 않는다: 알릴 것이 없거나 실패하면 종료 코드 0(출력 없음). 결정 파일·로그는 지금처럼 남는다.
 const fs = require('fs');
@@ -69,17 +71,43 @@ function safeRead(file) {
   }
 }
 
-function readOffset(file) {
+function readState(file) {
   try {
-    const n = JSON.parse(safeRead(file)).offset;
-    return Number.isInteger(n) && n >= 0 ? n : null;
+    const s = JSON.parse(safeRead(file));
+    const offset = Number.isInteger(s.offset) && s.offset >= 0 ? s.offset : null;
+    return { offset, pending: Array.isArray(s.pending) ? s.pending : null };
   } catch {
-    return null;
+    return { offset: null, pending: null };
   }
 }
 
-function saveOffset(file, offset) {
-  store.writeJsonAtomic(file, { offset, at: new Date().toISOString() });
+// pending: 방금 깨우며 알린 결정 줄들. 다음 대기가 대화 기록에 실제로 들어갔는지 본다(KI-06)
+function saveOffset(file, offset, pending) {
+  store.writeJsonAtomic(file, { offset, at: new Date().toISOString(), ...(pending ? { pending } : {}) });
+}
+
+// 알림 문구에만 있는 형태(summarize 앞부분). id만 찾으면 카드를 만든 세션의 기록에 id가 이미 있어 늘 '전달됨'이 된다
+const noticeKey = (l) => (l.kind === 'stuck' ? `${l.id} · stuck · ` : `${l.id} · ${l.kind} · ${l.decision}`);
+
+// 대화 기록 끝부분(2MB)에 알림이 없는 결정 줄. 기록을 못 읽으면 전달된 것으로 본다(중복 알림보다 낫다)
+function undelivered(transcriptPath, lines) {
+  if (!transcriptPath || !lines || !lines.length) return [];
+  let tail;
+  try {
+    const size = fs.statSync(transcriptPath).size;
+    const n = Math.min(size, 2 * 1024 * 1024);
+    const buf = Buffer.alloc(n);
+    const fd = fs.openSync(transcriptPath, 'r');
+    try {
+      fs.readSync(fd, buf, 0, n, size - n);
+    } finally {
+      fs.closeSync(fd);
+    }
+    tail = buf.toString('utf8');
+  } catch {
+    return [];
+  }
+  return lines.filter((l) => l && typeof l.id === 'string' && !tail.includes(noticeKey(l)));
 }
 
 function sizeOf(file) {
@@ -157,10 +185,15 @@ async function wait(input, { root, listAgents, pollMs = POLL_MS, shouldStop = ()
   const state = stateFile(root, id);
   if (!acquire(lock)) return null;
   try {
-    let offset = readOffset(state);
+    let { offset, pending } = readState(state);
     if (offset === null) {
       offset = sizeOf(log);
       saveOffset(state, offset);
+    } else if (pending) {
+      // 지난번 깨움이 전달되지 않았으면(대화 기록에 없음) 한 번만 다시 알린다. 다시 알린 것은 더 확인하지 않는다
+      saveOffset(state, offset);
+      const missed = undelivered(input.transcript_path, pending);
+      if (missed.length) return message(root, missed);
     }
     let name = null;
     const list = listAgents || require('../agentsReader').readAgents;
@@ -182,7 +215,7 @@ async function wait(input, { root, listAgents, pollMs = POLL_MS, shouldStop = ()
           continue;
         }
         offset = next;
-        saveOffset(state, offset);
+        saveOffset(state, offset, mine.length ? mine : null);
         if (mine.length) return message(root, mine);
       } else if (next !== offset) {
         offset = next;
@@ -216,4 +249,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { wait, acquire, release, readNewLines, forMe, summarize, message, alive, lockFile, stateFile };
+module.exports = { wait, acquire, release, readNewLines, forMe, summarize, message, alive, lockFile, stateFile, undelivered };

@@ -39,7 +39,7 @@ VS Code 사이드바에서 메모리, 프로세스 그룹별 사용량, Claude �
 |---|---|
 | [pm 시작] | `session.ps1 start-pm latest`(가장 최근 pm 인수인계). 60초 안에 백그라운드 pm이 안 뜨면 오류와 [다시 시도]·[기록 보기] |
 | [붙기] / [붙어서 답하기] | 통합 터미널 `<pm> 붙기`에서 `session.ps1 attach <pm>`(살아 있으면 그 터미널을 다시 보여 줌). 누를 때마다 `pm-control.log`에 '붙기: <pm> <폴더>' |
-| [pm 교체] | 붙기 터미널에 교체 문구(`pmControl.ROTATE_TEXT`, 새로 연 터미널이면 5초 뒤)를 넣고 네 단계를 지켜본다: 하던 일 저장(그 뒤 생긴 `~/.claude/session-data/<날짜>-<pm>[-n]-session.tmp` 중 `**Worktree:**` 머리말이 이 저장소나 그 아래인 것(머리말 없는 옛 파일은 받음, MP-02) 또는 새 pm, 10분) → 새 pm 시작(다른 sessionId의 살아 있는 pm, 60초) → 이전 pm 멈춤(60초) → 새 터미널로 붙기. 진행은 workspaceState(`wyOps.pmRotation`)에 두어 창을 닫았다 열어도 이어서 보고, 그동안 세션을 3초마다 읽는다. 여유 메모리가 `memory.blockFreeMB` 미만이면 시작하지 않는다. [다시 시도]는 실패한 단계부터(저장: 문구 다시, 새 pm: `start-pm latest -Force`, 이전 pm 멈춤: `claude stop <id>`) |
+| [pm 교체] | 붙기 터미널에 교체 문구(`pmControl.ROTATE_TEXT`, 새로 연 터미널이면 5초 뒤)를 넣고 네 단계를 지켜본다: 하던 일 저장(그 뒤 생긴 `~/.claude/session-data/<날짜>-<pm>[-n]-session.tmp` 중 `**Worktree:**` 머리말이 이 저장소나 그 아래인 것(머리말 없는 옛 파일은 받음, MP-02) 또는 새 pm, 10분) → 새 pm 시작(다른 sessionId의 살아 있는 pm, 60초) → 이전 pm 멈춤(새 pm이 시작을 확인한 뒤 멈춤, 5분) → 새 터미널로 붙기. 진행은 workspaceState(`wyOps.pmRotation`)에 두어 창을 닫았다 열어도 이어서 보고, 그동안 세션을 3초마다 읽는다. 여유 메모리가 `memory.blockFreeMB` 미만이면 시작하지 않는다. [다시 시도]는 실패한 단계부터(저장: 문구 다시, 새 pm: `start-pm latest -Force`, 이전 pm 멈춤: `claude stop <id>`) |
 | [멈춤] | 확인 창(취소가 기본: Enter·Esc는 아무것도 안 함) 뒤 `session.ps1 stop <pm>` |
 | [이전 pm 멈춤] | pm이 둘 살아 있을 때 오래된 쪽을 `claude stop <id>` |
 
