@@ -215,17 +215,18 @@ try {
     assert.ok(pm.includes('너는 PX의 `XX-pm` 세션이다') && pm.includes('500MB 미만이면 시작하지도 역할 세션에 시키지도 않는다') && pm.includes('커밋 전담 세션(`XX-commit`)'), `pm 기본 틀:\n${pm}`);
     assert.ok(!pm.includes('## 검증 명령') && !pm.includes('/wy-save-session'), 'pm 틀에는 역할 세션 전용 줄 없음');
     assert.ok(out['XX-commit'].includes('## 모든 역할 공통') && !out['XX-commit'].includes('pm-ops'), '다른 역할은 기본 역할 틀');
-    // 패키지 역할 규칙(D-56): 원본에 그 줄이 없어도 pm·commit 생성물 본문에 한 번 들어가고, 다른 역할에는 없다
+    // 패키지 역할 규칙(D-56·D-58): 원본에 그 줄이 없어도 pm·commit 생성물 본문에 한 번 들어가고, 다른 역할에는 없다
     const count = (t, s) => t.split(s).length - 1;
-    assert.ok(/- 커밋 본문\n- 푸시 카드를 올릴 때 소리용 보고/.test(out['XX-commit']), `commit 원본 뒤에 소리용 보고 줄:\n${out['XX-commit']}`);
-    assert.strictEqual(count(pm, '- 음성 요청(A4)'), 1, 'pm(패키지 원본)에 음성 요청 줄 한 번');
+    assert.ok(/- 커밋 본문\n- 커밋·병합은 승인 카드 없이 한다\./.test(out['XX-commit']) && out['XX-commit'].includes('`XX-pm`에 알려 태스크 끝 보고'), `commit 원본 뒤에 자율 운영 줄:\n${out['XX-commit']}`);
+    assert.strictEqual(count(pm, '- 사용자에게 묻지 않고 스스로 정한다'), 1, 'pm(패키지 원본)에 자율 운영 줄 한 번');
+    assert.ok(pm.includes('session.ps1 attach XX-pm') && !/음성 요청|소리용 보고/.test(pm + out['XX-commit']), 'pm 백그라운드 줄, A4 줄은 없음(D-57)');
     fs.writeFileSync(path.join(r4, '.claude', 'ops', 'roles', 'XX-pm.md'), '---\ndescription: 총괄\n---\n- 프로젝트 pm 본문\n');
     fs.writeFileSync(path.join(r4, '.claude', 'ops', 'roles', 'XX-a.md'), '---\ndescription: 개발\n---\n- 개발 본문\n');
     const cfg = path.join(r4, '.claude', 'wy-ops.json');
     fs.writeFileSync(cfg, JSON.stringify({ ...JSON.parse(fs.readFileSync(cfg, 'utf8')), roles: [{ name: 'XX-commit' }, { name: 'XX-pm', agent: true }, { name: 'XX-a' }] }));
     const out2 = Object.fromEntries(generate(r4).map((x) => [x.name, x.text]));
-    assert.ok(/- 프로젝트 pm 본문\n- 음성 요청\(A4\)/.test(out2['XX-pm']), '프로젝트 pm 원본에도 음성 요청 줄');
-    assert.ok(!/음성 요청|소리용 보고/.test(out2['XX-a']), '다른 역할에는 없음');
+    assert.ok(/- 프로젝트 pm 본문\n- 이 세션은 호스트에서 백그라운드로 돈다/.test(out2['XX-pm']), '프로젝트 pm 원본에도 패키지 pm 규칙');
+    assert.ok(!/승인 카드 없이|스스로 정한다/.test(out2['XX-a']), '다른 역할에는 없음');
     fs.rmSync(path.join(r4, '.claude', 'ops', 'roles', 'XX-pm.md'));
     const { rolePrefix, ...noPrefix } = JSON.parse(fs.readFileSync(cfg, 'utf8'));
     fs.writeFileSync(cfg, JSON.stringify(noPrefix));

@@ -126,6 +126,52 @@ try {
   write(sfile, '{ broken');
   assert.ok(updateSettings({ project }).broken && fs.readFileSync(sfile, 'utf8') === '{ broken', '깨진 JSON은 건드리지 않음');
 
+  // 8. 옛 승인 운영 정리(D-58): settings.local.json의 승인 가드 훅·옛 deny만 지우고, 역할 원본은 패키지 옛 글과 똑같은 줄만 지운다
+  const retired = require('../templates/role-rules/retired.json');
+  const oldCommit = retired.lines.find((x) => x.includes('커밋·푸시도 매번 카드 승인') && x.includes('대기 루프')).replace(/\{\{prefix\}\}/g, 'SB-');
+  const oldPm = retired.lines.find((x) => x.includes('결정)은 승인 센터 카드로')).replace(/\{\{prefix\}\}/g, 'SB-');
+  const userLine = oldCommit.replace('승인 센터로', '우리 승인 센터로'); // 사용자가 고친 줄
+  const commitSrc = path.join(project, '.claude', 'ops', 'roles', 'SB-commit.md');
+  const pmSrc = path.join(project, '.claude', 'ops', 'roles', 'SB-pm.md');
+  write(commitSrc, ['---', 'description: 커밋 전담.', '---', '- 첫 줄', oldCommit, userLine, '- 끝 줄', ''].join('\r\n'));
+  write(pmSrc, ['---', 'description: 개발 총괄: 작업 지시, 보고 취합, 중요 결정을 사용자에게 올림.', '---', '- 첫 줄', oldPm, ''].join('\n'));
+  const local = path.join(project, '.claude', 'settings.local.json');
+  const guard = { type: 'command', command: 'node', args: ['C:/x/current/vscode/hooks/wy-approval-guard.js'], timeout: 10 };
+  const mine = { type: 'command', command: 'node', args: ['C:/x/my-hook.js'] };
+  const oldDeny = require('../templates/settings.hooks.json').retired.deny[0];
+  write(local, JSON.stringify({ permissions: { allow: ['Bash(git status)'], deny: [oldDeny, 'Bash(rm -rf /)'] }, hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [guard, mine] }, { matcher: 'Edit', hooks: [guard] }] } }, null, 2));
+  const { migrate, formatMigrate } = require('../lib/update');
+  const commitBefore = fs.readFileSync(commitSrc, 'utf8');
+  const m0 = migrate({ project, dryRun: true });
+  assert.ok(fs.readFileSync(commitSrc, 'utf8') === commitBefore && JSON.stringify(JSON.parse(fs.readFileSync(local, 'utf8'))).includes('wy-approval-guard'), 'dryRun은 쓰지 않음');
+  assert.ok(formatMigrate(m0, true).includes('지울 것'), formatMigrate(m0, true));
+  const m1 = migrate({ project });
+  const s = JSON.parse(fs.readFileSync(local, 'utf8'));
+  assert.deepStrictEqual(s.hooks, { PreToolUse: [{ matcher: 'Bash', hooks: [mine] }] }, '가드만 빠지고 사용자 훅·빈 묶음 정리');
+  assert.deepStrictEqual(s.permissions, { allow: ['Bash(git status)'], deny: ['Bash(rm -rf /)'] }, '옛 deny만 빠짐, allow 그대로');
+  assert.ok(!('defaultMode' in s.permissions), 'bypassPermissions를 켜지 않음(D-53)');
+  assert.ok(m1.bak && fs.existsSync(m1.bak), '백업');
+  assert.strictEqual(fs.readFileSync(commitSrc, 'utf8'), ['---', 'description: 커밋 전담.', '---', '- 첫 줄', userLine, '- 끝 줄', ''].join('\r\n'), '똑같은 옛 줄만 지우고 고친 줄·CRLF는 그대로');
+  assert.strictEqual(fs.readFileSync(pmSrc, 'utf8'), ['---', 'description: 개발 총괄: 작업 지시, 보고 취합, 중요 결정을 스스로 정해 결정기록·태스크 끝 보고에 남김.', '---', '- 첫 줄', ''].join('\n'), 'pm 옛 줄 지우고 description 바꿈');
+  assert.deepStrictEqual(m1.roles.map((r) => [r.file, r.removed.length, !!r.description]), [['.claude/ops/roles/SB-commit.md', 1, false], ['.claude/ops/roles/SB-pm.md', 1, true]]);
+  const goodLocal = fs.readFileSync(local, 'utf8');
+  write(local, '{ broken');
+  const mb = migrate({ project, dryRun: true });
+  assert.ok(mb.settingsBroken && fs.readFileSync(local, 'utf8') === '{ broken' && formatMigrate(mb, true).includes('읽지 못해'), '깨진 settings.local.json은 건드리지 않고 멈추지 않음');
+  write(local, goodLocal);
+  const m2 = migrate({ project });
+  assert.ok(!m2.settings.length && !m2.roles.length && formatMigrate(m2).includes('지울 것 없음'), '다시 하면 바꿀 것 없음');
+  // 지운 뒤 생성물: 원본에 없는 자율 운영 commit 줄이 패키지 규칙(role-rules)에서 들어오고, 고친 줄은 남는다
+  update({ project });
+  const commitAgent = fs.readFileSync(path.join(project, '.claude', 'agents', 'SB-commit.md'), 'utf8');
+  assert.ok(commitAgent.includes('커밋·병합은 승인 카드 없이') && commitAgent.includes(userLine) && !commitAgent.includes(oldCommit), commitAgent);
+  // doctor: 고친 옛 승인 글이 남았다고 알린다
+  const rr = require('../lib/doctor').checkRoleRetired({ repoRoot: project });
+  assert.ok(rr.level === 'warn' && rr.detail.includes('SB-commit.md') && !rr.detail.includes('SB-pm.md'), JSON.stringify(rr));
+  write(commitSrc, `- 첫 줄\n${oldCommit}\n`);
+  const rr2 = require('../lib/doctor').checkRoleRetired({ repoRoot: project });
+  assert.ok(rr2.level === 'warn' && rr2.fix.includes('update'), '패키지 옛 글 그대로면 update로');
+
   console.log('update 검사 통과');
 } finally {
   rmTree(base);
