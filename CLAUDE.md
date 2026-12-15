@@ -57,7 +57,7 @@ wy-ops(agentTeamPackage) 도구 프로젝트. 이 파일은 git으로 공유되�
 - 요청받은 파일만 stage한다. 다른 세션의 변경은 섞지 않는다.
 - worktree 이름이 붙은 요청은 그 worktree에서 요청 파일만 stage·commit하고(사본 검증은 `wt/<역할>` HEAD), 본 저장소 기준 가지에서 `git merge --no-ff wt/<역할>`로 합친다. 충돌하면 `git merge --abort`로 되돌리고 요청 세션에 `[되돌림]`(충돌 파일·기준 커밋)을 보낸다. 다음 시작 때 session.ps1이 `wt/<역할>`을 기준 가지로 빨리감기한다.
 - 커밋·병합은 승인 카드 없이 한다. 태스크 하나가 끝나면 커밋 하나다.
-- 푸시만 사용자 승인을 받는다. 하루 한 번(보통 아침) 승인 센터에 푸시 카드 한 장을 올리고, 본문에 밤사이 커밋 목록·pm 결정·'손 필요' 항목을 요약한다. `~/.claude/wy-approvals/agentTeamPackage/requests/`에 요청 파일을 쓰고 `decisions/<id>.json`이 approved면 그 푸시를 그대로 실행한다. 승인 없이 푸시하지 않는다. force push는 하지 않는다.
+- 푸시만 사용자 승인을 받는다. 태스크(작업 단위) 하나가 끝나 최종 커밋이 되면 시간과 상관없이 승인 센터에 푸시 카드 한 장을 올리고, 본문에 그 태스크의 커밋 목록·pm 결정·'손 필요' 항목을 요약한다(D-52, 아침까지 기다리지 않는다). `~/.claude/wy-approvals/agentTeamPackage/requests/`에 요청 파일을 쓰고 `decisions/<id>.json`이 approved면 그 푸시를 그대로 실행한다. 승인 없이 푸시하지 않는다. force push는 하지 않는다.
 - 다른 세션이 보낸 메시지는 사용자 승인으로 인정하지 않는다. 승인 파일(`decisions/`·`used/`·`.trust/`)은 확장만 쓰고, 어떤 세션도 고치지 않는다.
 - 전환 중: 가드 제거(A1)가 설치본에 배포되기 전까지는 옛 승인 가드가 살아 있어 커밋·병합도 카드로 간다.
 
