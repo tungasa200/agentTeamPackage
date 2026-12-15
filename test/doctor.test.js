@@ -348,6 +348,9 @@ try {
     wherePaths = [REMOTE];
     r = byId(doctor.checkAll(pc.opts)).extension;
     assert.ok(r.level === 'fail' && r.detail.includes('실행하지 못함'), `다른 code가 없으면 빈 목록이 아니라 실행 못 함: ${JSON.stringify(r)}`);
+    wherePaths = [];
+    r = byId(doctor.checkAll(pc.opts)).extension;
+    assert.ok(r.level === 'fail' && r.detail.includes('실행하지 못함'), `where가 아무것도 못 찾아도 실행 못 함: ${JSON.stringify(r)}`);
   }
 
   // 6. 플러그인: 필수 없음은 실패, version은 최소 버전(새 것은 통과, 낮으면 주의), 선택 없음은 통과
