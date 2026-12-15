@@ -260,11 +260,11 @@ function screenBehavior(jsdom) {
   s8.id('reset-anchors').click();
   assert.deepStrictEqual(s8.posted.pop(), { type: 'resetAnchors' }, '고정 초기화 보냄');
 
-  // 아침 푸시 카드(D-49): 커밋 목록은 처음부터 펼침(접을 수 있음), 긴 요약은 detail에 줄바꿈 그대로
+  // 태스크 푸시 카드(D-49·D-52): 커밋 목록은 처음부터 펼침(접을 수 있음), 긴 요약은 detail에 줄바꿈 그대로
   const s9 = screen(jsdom, 1000);
   const commits = Array.from({ length: 60 }, (_, i) => ({ hash: `abcdef${i}`, subject: `태스크 ${i}` }));
-  const nightly = '밤사이 결정\n- D-50 가\n\n손 필요\n- 결제 확인';
-  s9.send({ type: 'state', state: { ...STATE, untrusted: [], roleWarnings: [], pending: [card({ id: 'm1', kind: 'push', title: '아침 푸시', branch: 'main', command: 'git push', commits, files: [], fileCount: null, verification: 'verify 통과', effect: '원격 main에 60개 커밋 올림', effectAuto: false, detail: nightly })] } });
+  const nightly = '결정\n- D-50 가\n\n손 필요\n- 결제 확인';
+  s9.send({ type: 'state', state: { ...STATE, untrusted: [], roleWarnings: [], pending: [card({ id: 'm1', kind: 'push', title: '푸시', branch: 'main', command: 'git push', commits, files: [], fileCount: null, verification: 'verify 통과', effect: '원격 main에 60개 커밋 올림', effectAuto: false, detail: nightly })] } });
   assert.strictEqual(s9.d.querySelectorAll('#files-list-m1 li').length, 60, '푸시 카드는 커밋 목록 펼침');
   assert.strictEqual(s9.id('files-m1').getAttribute('aria-expanded'), 'true');
   s9.id('files-m1').click();

@@ -742,7 +742,7 @@
     if (r.branch) chips.append(chip('mono', r.branch, 'i-branch'));
     const list = r.files && r.files.length ? r.files : null;
     const commits = r.commits && r.commits.length ? r.commits : null;
-    // 목록 펼침: 고른 적 없으면(null) 푸시 카드만 펼친다. 아침 푸시 카드 한 장의 핵심이 밤사이 커밋 목록이다(D-49)
+    // 목록 펼침: 고른 적 없으면(null) 푸시 카드만 펼친다. 태스크 푸시 카드의 핵심이 그 태스크의 커밋 목록이다(D-49·D-52)
     const open = ui.files == null ? r.kind === 'push' : ui.files;
     const toggle = (label, icon) => {
       const b = button('chip-btn', label, () => {

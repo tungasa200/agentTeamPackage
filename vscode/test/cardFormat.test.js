@@ -48,8 +48,8 @@ store.decide('multi2', 'approved', { root: dir });
 assert.strictEqual((gev(multi.replace(/\n/g, ' ')) || {}).decision, 'allow', '가드: 공백으로 바꾼 명령도 전처럼 대조됨');
 assert.strictEqual((gev(multi) || {}).decision, 'deny', '가드: 쓴 승인은 다시 못 씀');
 
-// 아침 푸시 카드(D-49): 밤사이 커밋 목록과 긴 요약(detail)이 잘리지 않는다
-const longDetail = '밤사이 결정\n' + '- 항목\n'.repeat(1000);
+// 태스크 푸시 카드(D-49·D-52): 커밋 목록과 긴 요약(detail)이 잘리지 않는다
+const longDetail = '결정\n' + '- 항목\n'.repeat(1000);
 const night = read({ kind: 'push', session: 'WY-commit', command: 'git push', ...filled, commits: Array.from({ length: 120 }, (_, i) => ({ hash: String(i), subject: 's' })), detail: longDetail });
 assert.strictEqual(night.commits.length, 120, '커밋 120개 그대로');
 assert.strictEqual(night.detail.length, Math.min(longDetail.length, 8000), 'detail은 8000자까지');
@@ -101,7 +101,7 @@ assert.deepStrictEqual([half.fix.what, half.fix.session], ['파일이 JSON이 �
 for (const kind of ['commit', 'push', 'merge', 'branch', 'reset', 'rebase', 'tag-delete']) {
   const r = read({ kind, session: 'WY-commit', createdAt: '2026-12-01T00:00:00Z', title: kind, command: `git ${kind}`, branch: 'main', files: ['a.js'], ...filled });
   assert.ok(!r.broken, `${kind}: ${r.broken}`);
-  assert.strictEqual(r.detail, '', 'detail(아침 카드 필드)이 없어도 됨');
+  assert.strictEqual(r.detail, '', 'detail(푸시 카드 요약 필드)이 없어도 됨');
 }
 assert.ok(!read(choice).broken, 'choice');
 assert.ok(!read({ kind: 'todo', session: 'WY-commit', steps: ['하기'], ...filled }).broken, 'todo');
