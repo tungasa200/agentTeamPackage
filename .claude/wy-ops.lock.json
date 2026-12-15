@@ -9,14 +9,14 @@
     ".claude/ops/roles/OPS-review.md": "55119e58b027a21d9773a4b4b8d3b378d110f0445eb025524b1d0f3b6b403be8",
     ".claude/ops/pm-ops.project.md": "e46bef4d5fd043d5792b2c29de427cd10959a303bb355d1744a68f1c1d05ab34",
     ".claude/ops/CLAUDE.part.md": "103d45906b2f9573faf9c3a88c13848413ccd93522d498118ee6d06baefe14c0",
-    ".claude/agents/OPS-commit.md": "5e58cf5fbf3e7e261576e1e1de75d49de8829f0efb613eb3f040ec14d93f8f8c",
+    ".claude/agents/OPS-commit.md": "2dbf4f8d87115e885103ad8441af873f42801c129d3270db44f446128403e144",
     ".claude/agents/OPS-dev1.md": "6da4bf80d1833efb510e28377074483c716eca8bbbf179d765daa3d18f7f8b65",
     ".claude/agents/OPS-dev2.md": "2beb33f0f16874bd12df7bfb7c498bbb74bc14d46e3dcbb2980245649ac8a296",
     ".claude/agents/OPS-review.md": "ff4137a32a27c5c8ca2c351f44c16ac16a4255fc0cb0c93250f6b8cb67471370",
-    ".claude/skills/pm-ops/SKILL.md": "9d02342cb2ca8830eee8a5c0ff029f372484d63da0b2437b784446e0fe377f37",
+    ".claude/skills/pm-ops/SKILL.md": "4524d776d74ce5b0dba70ac09a09e47c611bfc0996d5124d10353015e5f34368",
     ".claude/skills/pm-ops/scripts/session.ps1": "8574a63eff70a92ef7233dfe1776a2fcfdc9b1648abce3004fe5708c08b4491a",
     ".claude/skills/wy-resume-session/SKILL.md": "4220f8416a65c29f137e688cf7bc052a7f64c6d14ac9adaa7aa5a86fddf7dee0",
     ".claude/skills/wy-save-session/SKILL.md": "fc42063fb2fcfdc521c9e30cf624cb151b11f6dcb66f6cbbebf9356b0c295d5c",
-    ".claude/agents/OPS-pm.md": "6b4e652ce4db19184042b17c18a45ff79dc4ed7ee5511e8ea0706e64c24fe435"
+    ".claude/agents/OPS-pm.md": "6b38ce0ccc22dbec98eba4fb8a65cd4f0d080398de0c7017e4b7bf68c949306f"
   }
 }
