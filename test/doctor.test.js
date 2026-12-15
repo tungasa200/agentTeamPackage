@@ -181,7 +181,7 @@ try {
     assert.ok(h.fix.includes('install.ps1" setup'), '고치기');
   }
 
-  // 2-0. 없앤 승인 가드 훅(D-49)·뺀 deny 줄이 남아 있으면 주의(setup이 지움). 가드가 없는 것은 정상
+  // 2-0. 없앤 승인 가드 훅(D-49)·뺀 deny 줄이 남아 있으면 훅은 주의(update가 지움)·deny는 안내(사용자 판단, D-59). 가드가 없는 것은 정상
   {
     const pc = makePc('retired');
     const s = JSON.parse(fs.readFileSync(pc.settingsFile, 'utf8'));
@@ -191,7 +191,7 @@ try {
     json(pc.settingsFile, s);
     const r = byId(doctor.checkAll(pc.opts));
     assert.ok(r.hooks.level === 'warn' && r.hooks.detail.includes('wy-approval-guard.js') && r.hooks.fix.includes('update'), `남은 가드 훅: ${r.hooks.detail}`);
-    assert.ok(r.deny.level === 'warn' && r.deny.detail.includes('Edit(~/.wy-tools/**)'), `남은 deny: ${r.deny.detail}`);
+    assert.ok(r.deny.level === 'info' && r.deny.detail.includes('Edit(~/.wy-tools/**)') && r.deny.fix.includes('사용자 판단'), `남은 deny: ${r.deny.detail}`);
   }
 
   // 2-0-1. 권한 모드: bypassPermissions가 아니면 안내(info) 한 줄 — 실패·주의로 세지 않음. local > 프로젝트 settings.json, 사용자 전역은 보지 않음(E7)

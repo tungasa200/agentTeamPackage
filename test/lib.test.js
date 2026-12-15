@@ -27,7 +27,7 @@ try {
     // 두 번째는 바꿀 것 없음(여러 번 실행해도 같음)
     assert.strictEqual(settings.plan(next, NEW).changes.length, 0, '다시 하면 바꿀 것 없음');
   }
-  // 2. settings: 지금 이 PC 모양(옛 설치본 경로, allow, 다른 키, 옛 deny, 옛 승인 가드) → 경로를 바꾸고, 없앤 가드 훅·뺀 deny 줄만 지우고 나머지 보존
+  // 2. settings: 지금 이 PC 모양(옛 설치본 경로, allow, 다른 키, 옛 deny, 옛 승인 가드) → 경로를 바꾸고, 없앤 가드 훅만 지우고 뺀 deny 줄(D-59)·나머지 보존
   {
     const cur = {
       permissions: { allow: ['WebSearch'], deny: ['Edit(~/.claude/wy-approvals/config.json)', 'Edit(~/.wy-tools/**)', 'Edit(/.claude/settings.local.json)', 'Bash(rm -rf *)'] },
@@ -45,8 +45,8 @@ try {
     assert.strictEqual(next.model, 'opus', '다른 키 보존');
     assert.ok(next.permissions.deny.includes('Edit(~/.claude/wy-approvals/config.json)'), '옛 deny 줄 보존');
     assert.ok(next.permissions.deny.includes('Bash(rm -rf *)'), '사람이 넣은 deny 보존');
-    assert.ok(!next.permissions.deny.includes('Edit(~/.wy-tools/**)') && !next.permissions.deny.includes('Edit(/.claude/settings.local.json)'), '뺀 deny 줄은 지움');
-    assert.deepStrictEqual(changes.filter((c) => c.type === 'deny-remove').map((c) => c.value), ['Edit(~/.wy-tools/**)', 'Edit(/.claude/settings.local.json)']);
+    assert.ok(next.permissions.deny.includes('Edit(~/.wy-tools/**)') && next.permissions.deny.includes('Edit(/.claude/settings.local.json)'), '뺀 deny 줄도 남김(D-59)');
+    assert.ok(!changes.some((c) => c.type === 'deny-remove'), 'deny 지우기 없음');
     const removed = changes.filter((c) => c.type === 'hook-remove');
     assert.ok(removed.length === 1 && removed[0].event === 'PreToolUse' && settings.describe(removed[0]).startsWith('- 훅 PreToolUse(Bash|PowerShell)'), '승인 가드 훅을 지움');
     const updates = changes.filter((c) => c.type === 'hook-update');
