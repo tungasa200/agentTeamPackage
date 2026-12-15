@@ -190,7 +190,7 @@ try {
     s.permissions.deny.push('Edit(~/.wy-tools/**)');
     json(pc.settingsFile, s);
     const r = byId(doctor.checkAll(pc.opts));
-    assert.ok(r.hooks.level === 'warn' && r.hooks.detail.includes('wy-approval-guard.js') && r.hooks.fix.includes('setup'), `남은 가드 훅: ${r.hooks.detail}`);
+    assert.ok(r.hooks.level === 'warn' && r.hooks.detail.includes('wy-approval-guard.js') && r.hooks.fix.includes('update'), `남은 가드 훅: ${r.hooks.detail}`);
     assert.ok(r.deny.level === 'warn' && r.deny.detail.includes('Edit(~/.wy-tools/**)'), `남은 deny: ${r.deny.detail}`);
   }
 
