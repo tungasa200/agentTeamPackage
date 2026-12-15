@@ -6,7 +6,7 @@
 - **사용자에게 하는 말, 승인 센터 카드, 다른 세션에 보내는 메시지는 모두 한국어로 쓴다.** 다른 세션이 영어로 보고해도 pm은 한국어로 정리한다(erp에서 사용자가 명시한 규칙, 여기도 같음).
 - 역할 세션: OPS-commit·OPS-dev1(`vscode/`, 공용 파일)·OPS-dev2(`lib/`·`templates/`·`install.ps1`·`gen-*.js`·`scripts/`)·OPS-review(코드 수정 안 함). 이름이 역할과 다른 세션에는 짐작해서 보내지 않는다.
 - **중복 pm 판단은 `ListAgents`로 하지 않는다.** pm 교체 직후 멈춘 이전 OPS-pm이 몇 분 동안 `ListAgents`에 busy로 남는다(KI-03, 2026-10-13 실측). `session.ps1 list` 또는 `claude agents --json --all`에서 pid가 있는 OPS-pm이 하나면 경고하지 않는다.
-- 이 저장소는 도구 원본이고, erp-project는 그 설치본(`~/.wy-tools/wy-ops/current`)을 쓰는 고객이다. 배포·rollback·승인 가드 훅 변경은 erp 세션에도 바로 영향을 준다(DEP-01·DEP-03).
+- 이 저장소는 도구 원본이고, erp-project는 그 설치본(`~/.wy-tools/wy-ops/current`)을 쓰는 고객이다. 배포·rollback·훅 변경은 erp 세션에도 바로 영향을 준다(DEP-01·DEP-03). erp는 설치본의 승인 가드 파일을 계속 부르므로 erp를 전환하기 전까지 그 파일은 패키지에서 지우지 않는다(D-50).
 
 ### 1. 작업 지시
 - 작업 ID: 요구사항정의서 ID(SEP·MP·DEP·INS 등), 진행 ID(ENH-nn·HC-nn·KI-nn), 결정 D-nn. 지시에 이 중 근거 ID를 넣는다.
@@ -22,13 +22,13 @@
 
 ### 4. 커밋 묶음
 - 제품 파일(lib·vscode·templates·install.ps1·package.json)은 배포 전에 모두 커밋되어 있어야 한다. deploy는 HEAD를 복사한다.
-- 문서 커밋은 다음 코드 묶음과 함께 요청해 카드 수를 줄인다. 푸시는 배포 묶음 때.
+- 커밋은 태스크 하나에 하나, 카드 없이 한다. 푸시는 아침 카드 한 장으로 모은다(배포 묶음이 있으면 배포 전에 푸시).
 
 ### 6-1. 세션
-- 승인 카드(choice·todo 포함)는 Write 도구로 쓰고, 쓴 직후 `./vscode/approvalStore.js`의 `readRequest(파일, id)`로 `broken`이 없는지 확인한 뒤 알린다. 셸로 승인 폴더를 다루면 승인 가드가 오탐한다(KI-02).
+- 승인 카드(아침 푸시·할 일)는 Write 도구로 쓰고, 쓴 직후 `./vscode/approvalStore.js`의 `readRequest(파일, id)`로 `broken`이 없는지 확인한 뒤 알린다.
 - 멈춘 세션을 `session.ps1 start <역할> "지시"`로 다시 띄우면 새 id 복사본이 뜨고 옛 id는 blocked로 남는다. 기능 문제는 없다.
 - 스크립트와 안내 명령은 `claude.cmd`로 부른다(기본 실행 정책에서 claude.ps1이 막힘).
 
 ### 7. 단계 마무리
-- 배포 관문(S1 이후 매 배포): 전체 시험 → doctor 두 저장소 → OPS-review 문서 대조 → 배포 승인 카드 → `install.ps1 deploy` → 승인 가드 probe(DEP-03) → 두 저장소 `install.ps1 gen`(필요하면 `setup`) → 진행현황 갱신. 절차서 원본은 OPS-review 보고(2026-10-13).
-- deploy·rollback·setup·gen은 설치본(`~/.wy-tools`)과 settings.local.json에 쓰므로 승인 가드가 역할 세션에서 막는다(2026-10-13 OPS-dev2가 deploy에서 막힘). 처음부터 사용자가 터미널에서 실행하는 할 일 카드(명령 순서를 steps에)로 올리고, 세션은 결과를 읽기만으로 확인한다. 세션이 우회하지 않는다.
+- 배포 관문(S1 이후 매 배포): 전체 시험 → doctor 두 저장소 → OPS-review 문서 대조 → 배포 승인 카드 → `install.ps1 deploy` → `install.ps1 gen` → `install.ps1 setup`(이 순서 고정, E4. erp는 전환 전까지 gen·setup 안 함, D-50) → 진행현황 갱신. 절차서 원본은 OPS-review 보고(2026-10-13).
+- deploy·rollback·setup·gen은 세션이 직접 실행하는 단계(H7, A2)가 오기 전까지 사용자가 터미널에서 실행하는 할 일 카드(명령 순서를 steps에)로 올리고, 세션은 결과를 읽기만으로 확인한다.

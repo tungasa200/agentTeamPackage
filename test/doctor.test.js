@@ -47,7 +47,7 @@ function makePc(name, { home: homeName = 'home' } = {}) {
     hooks[t.event] = hooks[t.event] || [];
     hooks[t.event].push({ ...(t.matcher ? { matcher: t.matcher } : {}), hooks: [{ type: 'command', command: `node "${path.join(hooksDir, t.script).replace(/\\/g, '/')}"`, timeout: t.timeout }] });
   }
-  json(settingsFile, { permissions: { deny: template.deny, allow: ['WebSearch'] }, hooks });
+  json(settingsFile, { permissions: { deny: template.deny, allow: ['WebSearch'], defaultMode: 'bypassPermissions' }, hooks });
   // 플러그인 밖의 함께 까는 도구는 기본 시험에서 꺼 둔다(따로 시험)
   // 화면 역할(frontend)이 있어 impeccable은 표준으로 끄지 않는다(TOK-4)
   const roles = [{ name: 'X-pm' }, { name: 'X-commit', agent: true }, { name: 'X-frontend', group: 'frontend', agent: false }];
@@ -167,7 +167,7 @@ try {
     const pc = makePc('hooks');
     rmTree(path.join(pc.hooksDir, 'wy-session-start.js'));
     const s = JSON.parse(fs.readFileSync(pc.settingsFile, 'utf8'));
-    const old = path.join(pc.home, '.wy-tools', 'vscode-dashboard', 'hooks', 'wy-approval-guard.js');
+    const old = path.join(pc.home, '.wy-tools', 'vscode-dashboard', 'hooks', 'wy-message-guard.js');
     fs.mkdirSync(path.dirname(old), { recursive: true });
     fs.writeFileSync(old, '');
     s.hooks.PreToolUse[0].hooks[0].command = `node "${old.replace(/\\/g, '/')}"`;
@@ -179,6 +179,41 @@ try {
     assert.ok(h.detail.includes('current 밖'), '옛 경로');
     assert.ok(h.detail.includes('PermissionDenied wy-permission.js: 없음'), '설정에 없음');
     assert.ok(h.fix.includes('install.ps1" setup'), '고치기');
+  }
+
+  // 2-0. 없앤 승인 가드 훅(D-49)·뺀 deny 줄이 남아 있으면 주의(setup이 지움). 가드가 없는 것은 정상
+  {
+    const pc = makePc('retired');
+    const s = JSON.parse(fs.readFileSync(pc.settingsFile, 'utf8'));
+    assert.ok(!JSON.stringify(s).includes('wy-approval-guard'), '기본 PC에는 가드 훅이 없음');
+    s.hooks.PreToolUse.push({ matcher: 'Bash|PowerShell', hooks: [{ type: 'command', command: 'node', args: [path.join(pc.hooksDir, 'wy-approval-guard.js').replace(/\\/g, '/')] }] });
+    s.permissions.deny.push('Edit(~/.wy-tools/**)');
+    json(pc.settingsFile, s);
+    const r = byId(doctor.checkAll(pc.opts));
+    assert.ok(r.hooks.level === 'warn' && r.hooks.detail.includes('wy-approval-guard.js') && r.hooks.fix.includes('setup'), `남은 가드 훅: ${r.hooks.detail}`);
+    assert.ok(r.deny.level === 'warn' && r.deny.detail.includes('Edit(~/.wy-tools/**)'), `남은 deny: ${r.deny.detail}`);
+  }
+
+  // 2-0-1. 권한 모드: bypassPermissions가 아니면 안내(info) 한 줄 — 실패·주의로 세지 않음. local > 프로젝트 settings.json, 사용자 전역은 보지 않음(E7)
+  {
+    const pc = makePc('permmode');
+    const s = JSON.parse(fs.readFileSync(pc.settingsFile, 'utf8'));
+    delete s.permissions.defaultMode;
+    json(pc.settingsFile, s);
+    let p = byId(doctor.checkAll(pc.opts))['permission-mode'];
+    assert.ok(p.level === 'info' && p.detail.includes('권한 창이 뜰 수 있음') && p.fix.includes('bypassPermissions'), `꺼짐 → 안내: ${p.detail}`);
+    assert.ok(doctor.format(doctor.checkAll(pc.opts)).includes('[안내] 권한 모드'), '표에 안내로 보임');
+    assert.ok(p.fix.includes('.claude/settings.local.json'), '켜는 곳은 프로젝트 settings.local.json');
+    json(path.join(pc.home, '.claude', 'settings.json'), { permissions: { defaultMode: 'bypassPermissions' } });
+    assert.strictEqual(byId(doctor.checkAll(pc.opts))['permission-mode'].level, 'info', '사용자 전역 settings.json은 보지 않음');
+    const projFile = path.join(pc.repo, '.claude', 'settings.json');
+    const proj = JSON.parse(fs.readFileSync(projFile, 'utf8'));
+    json(projFile, { ...proj, permissions: { defaultMode: 'bypassPermissions' } });
+    assert.strictEqual(byId(doctor.checkAll(pc.opts))['permission-mode'].level, 'ok', '프로젝트 settings.json에서 켬');
+    s.permissions.defaultMode = 'acceptEdits';
+    json(pc.settingsFile, s);
+    p = byId(doctor.checkAll(pc.opts))['permission-mode'];
+    assert.ok(p.level === 'info' && p.detail.startsWith('acceptEdits'), 'local이 우선');
   }
 
   // 2-1. settings.local.json 자체가 없으면(새 PC, setup 전) 그 사실을 말함
@@ -520,7 +555,7 @@ try {
     const pc = makePc('korean', { home: '사용자 홈' });
     const r = byId(doctor.checkAll(pc.opts))['paths-warn'];
     assert.ok(r.level === 'warn' && r.detail.includes('문법 검사 통과'), '경로 주의');
-    assert.ok(pc.state.calls.some((c) => c.startsWith('node --check') && c.includes('wy-approval-guard.js')), 'node --check로만 확인');
+    assert.ok(pc.state.calls.some((c) => c.startsWith('node --check') && c.includes('wy-message-guard.js')), 'node --check로만 확인');
   }
 
   // 10. 실행기가 예외를 던져도 나머지 항목은 나온다, 표는 실패·주의가 먼저
@@ -592,7 +627,7 @@ try {
     assert.ok(results.some((r) => r.title === '점검 오류' && r.detail.includes('터짐')), '예외는 실패 한 줄로');
     const text = doctor.format(results);
     assert.ok(text.indexOf('[실패]') < text.indexOf('[ 통과 ]'), '실패가 먼저');
-    assert.ok(/실패 \d+ · 주의 \d+ · 통과 \d+/.test(text), '요약 줄');
+    assert.ok(/실패 \d+ · 주의 \d+ · 안내 \d+ · 통과 \d+/.test(text), '요약 줄');
   }
 
   extrasCases();

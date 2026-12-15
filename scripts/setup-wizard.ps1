@@ -787,7 +787,7 @@ $Groups = [ordered]@{ install = '프로그램 설치'; folder = '프로젝트 �
 # 빠진 플러그인(점검이 missing을 줌)만 '함께 까는 도구'로, 목록을 읽지 못한 것(Claude CLI 고장)·버전 낮음은 'folder'로
 # claude-md(KI-11): quickstart가 '@@claudemd append'를 보냈으면 '규칙 파일 그대로 둠' 줄이 따로 있으니 묶지 않는다. 그 줄이 없으면(파일 없음 등) 'folder'로 보인다
 function Get-GroupOf([string]$id, $missing) {
-  switch ($id) { 'tools' { 'install' } 'stack-tools' { 'install' } 'extras' { 'extras' } 'plugins' { if ($missing) { 'extras' } else { 'folder' } } 'login-github' { 'gh' } 'host' { $null } 'claude-md' { if ($St.ClaudeMd -eq 'append') { $null } else { 'folder' } } default { 'folder' } }
+  switch ($id) { 'tools' { 'install' } 'stack-tools' { 'install' } 'extras' { 'extras' } 'plugins' { if ($missing) { 'extras' } else { 'folder' } } 'login-github' { 'gh' } 'host' { $null } 'permission-mode' { $null } 'claude-md' { if ($St.ClaudeMd -eq 'append') { $null } else { 'folder' } } default { 'folder' } }
 }
 function Start-Doctor {
   $St.Doctor = $null; $St.Waiting = 'doctor'

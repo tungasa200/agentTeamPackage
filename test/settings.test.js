@@ -73,4 +73,24 @@ assert.strictEqual(splitCommand('node "a'), null, '짝 안 맞음');
   assert.deepStrictEqual(plan(next, NEW).changes, [], '다시 돌리면 바꿀 것 없음');
 }
 
+// 9. 은퇴 항목(D-49·E3): 옛 승인 가드 훅 등록과 뺀 deny 줄은 지우고, 사람이 넣은 줄·다른 훅·권한 모드(E7)는 그대로.
+//    가드만 있던 그룹·이벤트는 통째로 지움. 다시 돌리면 바꿀 것 없음
+{
+  const NEW = 'C:/t/hooks';
+  const cur = plan({}, NEW).next;
+  cur.permissions.deny.push('Edit(~/.wy-tools/**)', 'Edit(/my/own)', 'Edit(/.claude/wy-ops.json)');
+  cur.permissions.defaultMode = 'bypassPermissions';
+  cur.hooks.PreToolUse.unshift({ matcher: 'Bash|PowerShell', hooks: [{ type: 'command', command: 'node', args: [`${NEW}/wy-approval-guard.js`] }] });
+  cur.hooks.PostToolUse = [{ matcher: 'Edit', hooks: [cmd(`node "${HOME}/old/wy-approval-guard.js"`), cmd('node my-hook.js')] }];
+  const { next, changes } = plan(cur, NEW);
+  assert.deepStrictEqual(changes.filter((c) => c.type === 'deny-remove').map((c) => c.value), ['Edit(~/.wy-tools/**)', 'Edit(/.claude/wy-ops.json)'], '뺀 deny 줄만 지움');
+  assert.ok(next.permissions.deny.includes('Edit(/my/own)'), '사람이 넣은 deny 보존');
+  assert.strictEqual(next.permissions.defaultMode, 'bypassPermissions', '사람이 켠 권한 모드 보존');
+  assert.deepStrictEqual(changes.filter((c) => c.type === 'hook-remove').map((c) => c.event), ['PreToolUse', 'PostToolUse'], '가드 훅 두 곳 지움');
+  assert.deepStrictEqual(next.hooks.PreToolUse.map((g) => g.matcher), ['SendMessage'], '가드만 있던 그룹은 지움');
+  assert.deepStrictEqual(next.hooks.PostToolUse, [{ matcher: 'Edit', hooks: [cmd('node my-hook.js')] }], '같은 그룹의 남의 훅은 남김');
+  assert.ok(!JSON.stringify(next).includes('wy-approval-guard'), '가드가 남지 않음');
+  assert.deepStrictEqual(plan(next, NEW).changes, [], '다시 돌리면 바꿀 것 없음');
+}
+
 console.log('settings 검사 통과');
