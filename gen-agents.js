@@ -8,6 +8,7 @@
 //   <저장소>/.claude/ops/agent-pm.md     pm 역할 템플릿(없으면 tools/wy-ops/templates/agent-pm.md, D-36)
 //   <저장소>/.claude/ops/roles/<역할>.md  역할 원본: frontmatter(description + 추가 줄) + '이 역할의 작업 방식' 본문
 //                                        pm 역할 원본이 없으면(agent:false였던 기존 설치) 패키지 templates/roles/pm.md를 project·prefix로 채워 쓴다
+//   tools/wy-ops/templates/role-rules/<pm|commit>.md  패키지 역할 규칙(D-56): pmRole·commitRole 역할의 본문 뒤에 붙인다
 // 자리표시자: {{name}} {{description}} {{frontmatter}} {{body}} {{verifyList}}(verify·stackNotes에서 만든 목록)와 설정 경로({{pmRole}}, {{docs.progress}} …).
 //   {{경로|size}}는 MB 값을 1024의 배수면 'nGB', 아니면 'nMB'로 쓴다. {{경로|indent}}는 줄마다 두 칸 들여 써서 앞 글머리의 하위 목록으로 만든다.
 //   모르는 자리표시자는 오류로 멈춘다.
@@ -118,6 +119,14 @@ function toolsFrontmatter(role, frontmatter) {
   return list.length ? `${frontmatter}disallowedTools: ${list.join(', ')}\n` : frontmatter;
 }
 
+// 패키지가 정한 역할 규칙(D-56): templates/role-rules/<pm|commit>.md를 원본 본문 뒤에 붙인다.
+// 사용자가 고치는 .claude/ops/roles 원본에 두지 않아서, 배포 + gen만으로 모든 프로젝트에 퍼진다
+const ROLE_RULES = path.join(__dirname, 'templates', 'role-rules');
+function packageRules(kind, ops) {
+  const file = kind && path.join(ROLE_RULES, `${kind}.md`);
+  return file && fs.existsSync(file) ? fill(read(file), ops, file).replace(/\s+$/, '') : '';
+}
+
 const size = (mb) => (Number(mb) % 1024 === 0 ? `${Number(mb) / 1024}GB` : `${Number(mb)}MB`);
 
 function fill(template, values, where) {
@@ -154,6 +163,8 @@ function generate(root) {
     else if (isPm(r)) src = readRole(PM_ROLE, fill(read(PM_ROLE), { project: ops.project, prefix: ops.rolePrefix }, `${PM_ROLE}(project·rolePrefix)`));
     else throw new Error(`역할 원본이 없습니다: ${roleFile}`);
     src.frontmatter = toolsFrontmatter(r, src.frontmatter);
+    const rules = packageRules(isPm(r) ? 'pm' : r.name === ops.commitRole ? 'commit' : null, ops);
+    if (rules) src.body += `\n${rules}`;
     return { name: r.name, text: quoteFrontmatter(fill(t.text, { ...ops, verifyList: verifyList(ops), skillNotes: skillNotes(r), treeRules: t.hasTree ? agentRules(ops, r.name) : '', ...src, name: r.name }, t.file)) };
   });
 }

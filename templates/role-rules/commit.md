@@ -1,0 +1,1 @@
+- 푸시 카드를 올릴 때 소리용 보고 한 문단도 남긴다(A4): 그 태스크로 무엇이 됐고 사용자에게 무엇이 남았는지('손 필요')를 쉬운 말 300자 안팎으로, 표·경로·해시·명령 없이. `~/.claude/wy-ops-reports/<ns>/voice-latest.txt`(덮어씀, `<ns>`는 `.claude/wy-ops.json`의 `approvals.namespace`, 없으면 `<ns>/` 없이)와 같은 폴더 `voice-<yyyyMMdd-HHmmss>.txt`에 UTF-8로 쓴다. 사용자는 폰에서 `session.ps1 voice`로 듣는다.
