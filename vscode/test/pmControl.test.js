@@ -94,6 +94,29 @@ const row = (extra = {}) => ({ name: 'AB-pm', alive: true, view: 'input', contex
     v = t.pm.view();
     assert.strictEqual(v.mode, 'running', '뜨면 실행 중');
     assert.deepStrictEqual([v.tokens, v.limit, v.rotate], [120000, 150000, false]);
+    assert.ok(t.terminals.length === 1 && t.terminals[0].name === 'AB-pm 붙기', '[pm 시작]으로 뜨면 붙기 터미널을 연다');
+    t.pm.observe([bg('bbbb2222', 's2', 10)], row());
+    assert.strictEqual(t.terminals.length, 1, '한 번만 연다');
+
+    // 패널 밖에서 pm이 바뀜(컨텍스트 훅의 start-pm -Force): 붙기 터미널이 있으면 닫고 새 pm에 다시 붙는다. 둘 떠 있는 동안은 기다림
+    t.pm.observe([bg('bbbb2222', 's2', 10), bg('cccc3333', 's3', 20)], row());
+    assert.strictEqual(t.terminals.length, 1, 'pm 둘: 이전 pm이 멈출 때까지 그대로');
+    t.pm.observe([{ ...bg('bbbb2222', 's2', 10), pid: undefined }, bg('cccc3333', 's3', 20)], row());
+    assert.ok(t.terminals[0].disposed && t.terminals.length === 2 && !t.terminals[1].disposed, '이전 pm 멈춤 → 다시 붙기');
+    t.pm.observe([bg('cccc3333', 's3', 20)], row());
+    assert.strictEqual(t.terminals.length, 2, '같은 pm이면 그대로');
+    // 붙기 터미널이 없으면 pm이 바뀌어도 열지 않는다
+    t = setup();
+    t.pm.observe([bg('bbbb2222', 's2', 10)], row());
+    t.pm.observe([bg('cccc3333', 's3', 20)], row());
+    assert.strictEqual(t.terminals.length, 0, '붙어 있지 않았으면 화면을 빼앗지 않음');
+    // [pm 시작]이 뜰 때 다른 pm 항목이 아직 살아 있어도 붙고, 그 항목이 멈춘 뒤 또 열지 않는다
+    t = setup();
+    await t.pm.start();
+    t.pm.observe([bg('bbbb2222', 's2', 10), bg('cccc3333', 's3', 20)], row());
+    assert.ok(t.terminals.length === 1 && t.pm.pmId === 's3', '둘이어도 가장 새 pm에 붙음');
+    t.pm.observe([bg('cccc3333', 's3', 20)], row());
+    assert.strictEqual(t.terminals.length, 1, '이전 항목이 멈춰도 다시 열지 않음');
 
     // 60초 안에 안 뜨면 시작 실패 → [다시 시도]는 다시 start-pm
     t = setup();
@@ -143,6 +166,8 @@ const row = (extra = {}) => ({ name: 'AB-pm', alive: true, view: 'input', contex
     v = t.pm.view();
     assert.ok(t.terminals[0].disposed && t.terminals.length === 2, '이전 붙기 터미널 닫고 새로 붙음');
     assert.ok(v.mode === 'running' && v.doneAt && !t.pm.busy(), JSON.stringify(v));
+    t.pm.observe([bg('cccc3333', 's3', 20)], row({ contextTokens: 30000 }));
+    assert.strictEqual(t.terminals.length, 2, '교체 4단계가 붙은 뒤 pm 바뀜으로 또 열지 않음');
 
     // 새 터미널이면 attach가 뜬 뒤에 넣는다(5초 뒤)
     t = setup();

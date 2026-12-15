@@ -1,7 +1,8 @@
 // 세션 현황 맨 위 pm 제어 줄(0.10.0, design/pm-control 목업 P-1~P-8): pm 상태를 한 덩어리로 만들고 버튼을 처리한다.
 // sessionsView가 세션을 읽을 때마다 observe(pm의 claude agents 항목, pm 상태 줄)를 부르고, view()를 webview에 보낸다.
-//   [pm 시작]  session.ps1 start-pm latest(가장 최근 pm 인수인계). 60초 안에 백그라운드 pm이 안 뜨면 오류
+//   [pm 시작]  session.ps1 start-pm latest(가장 최근 pm 인수인계). 뜨면 붙기 터미널을 연다. 60초 안에 백그라운드 pm이 안 뜨면 오류
 //   [붙기]     통합 터미널 '<pm> 붙기'에서 session.ps1 attach <pm>(살아 있으면 그 터미널을 다시 보여 줌)
+//              패널을 거치지 않고 pm이 바뀌면(컨텍스트 훅의 start-pm -Force 등) 붙기 터미널이 열려 있을 때만 닫고 새 pm에 다시 붙는다
 //   [pm 교체]  붙기 터미널에 ROTATE_TEXT를 넣으면 pm이 스스로 저장 → start-pm -Force, 새 pm이 시작을 확인한 뒤 이전 pm을 stop한다(반자동, AUTO N6).
 //              이 줄은 그 진행을 4단계로 지켜본다. 진행은 workspaceState에 두어 창을 닫았다 열어도 이어서 본다
 //   [멈춤]     확인 창(Enter = 취소) 뒤 session.ps1 stop <pm>
@@ -127,6 +128,7 @@ class PmControl {
     this.row = null; // agentsReader가 만든 pm 상태 줄(살아 있는 것 우선 최신)
     this.op = null; // { kind: 'starting'|'startFailed'|'memory', at, error, freeMB }
     this.doneAt = 0; // 교체를 마친 시각(3초 "교체했습니다")
+    this.pmId = null; // 마지막으로 본 실행 중 pm(pm이 바뀌었는지 보려고)
   }
 
   get name() {
@@ -194,16 +196,36 @@ class PmControl {
     this.row = row || null;
     const now = this.d.now();
     const live = this.alive();
+    let started = false;
     if (this.op && this.op.kind === 'starting') {
       if (live.some((a) => a.kind === 'background')) {
         this.log('pm 시작됨');
         this.op = null;
+        started = true;
       } else if (now - this.op.at > START_LIMIT) {
         this.op = { kind: 'startFailed', error: 'pm이 60초 안에 뜨지 않았습니다. [기록 보기]에서 start-pm 출력을 확인하세요.' };
         this.log('pm 시작 실패: 60초 초과');
       }
     }
     this.advance(now, live);
+    this.follow(live, started);
+  }
+
+  // [pm 시작]으로 뜨면 붙고, 패널 밖에서 pm이 바뀌면 붙어 있던 터미널만 새 pm으로 옮긴다.
+  // 패널 교체 중이면 4단계가 직접 붙고, pm이 둘이면 이전 pm이 멈춘 뒤에 옮긴다
+  follow(live, started) {
+    if (started) {
+      this.reattach(); // 다른 pm 항목이 아직 살아 있어도 가장 새 pm에 붙는다(reattach가 pmId를 맞춤)
+      return;
+    }
+    if (this.rotation || live.length !== 1) return;
+    const id = live[0].sessionId || live[0].id;
+    const prev = this.pmId;
+    this.pmId = id;
+    if (prev && prev !== id && (this.d.vscode.window.terminals || []).some((t) => t.name === terminalName(this.name))) {
+      this.log(`pm 바뀜(${prev} → ${id}): 다시 붙기`);
+      this.reattach();
+    }
   }
 
   // 교체 단계 진행. 한 번에 여러 단계를 넘을 수 있다
@@ -246,11 +268,13 @@ class PmControl {
     this.setRotation(r);
   }
 
-  // 교체 4단계: 이전 pm에 붙어 있던 터미널은 끊겼으므로 닫고 새로 붙는다
+  // 교체 4단계·pm 바뀜: 이전 pm에 붙어 있던 터미널은 끊겼으므로 닫고 새로 붙는다
   reattach() {
     const { vscode } = this.d;
     const name = terminalName(this.name);
     for (const t of vscode.window.terminals || []) if (t.name === name && t.dispose) t.dispose();
+    const cur = this.alive()[0];
+    if (cur) this.pmId = cur.sessionId || cur.id; // 교체 4단계 뒤 follow가 다시 붙지 않게
     this.attach();
   }
 
