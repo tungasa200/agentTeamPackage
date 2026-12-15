@@ -12,6 +12,9 @@
 //   - 깨운 알림이 전달되지 않은 경우(KI-06, AUTO N8): 깨울 때 알린 줄을 pending으로 남기고, 다음 Stop의 대기가
 //     대화 기록 끝부분에 그 알림 줄이 없으면 한 번만 다시 알린다. 대기가 죽은 채 쉬는 세션은 메시지 등으로 한 턴이 돌면 이어서 알린다.
 //   - 세션 이름은 claude agents --json(공식 스크립트용 목록)에서 sessionId로 찾는다. /rename을 따라가도록 결정이 보일 때마다 다시 찾는다.
+// 음성 요청 inbox(AUTO A4, D-55): ~/.claude/wy-ops-inbox/<namespace>/requests.log(session.ps1 ask가 JSON 한 줄 {id,at,to,text,from}을 덧붙임)도
+//   같은 방식(offset·pending·재알림)으로 지켜보다가 to가 이 세션 이름이면 "[음성 요청] <id> · <본문>"으로 깨운다. offset은 sessions/<sessionId>.wake-inbox.json에 따로 둔다.
+//   inbox는 승인 파일이 아니다. decisions/·used/·.trust/는 읽기만 한다.
 // 어떤 오류에도 세션을 막지 않는다: 알릴 것이 없거나 실패하면 종료 코드 0(출력 없음). 결정 파일·로그는 지금처럼 남는다.
 const fs = require('fs');
 const path = require('path');
@@ -19,9 +22,13 @@ const store = require('../approvalStore');
 
 const POLL_MS = 2000;
 const ID_RE = /^[A-Za-z0-9-]{8,80}$/;
+const INBOX_BASE = path.join(require('os').homedir(), '.claude', 'wy-ops-inbox');
 
 const lockFile = (root, id) => path.join(root, 'sessions', `${id}.wake.lock`);
 const stateFile = (root, id) => path.join(root, 'sessions', `${id}.wake.json`);
+const inboxStateFile = (root, id) => path.join(root, 'sessions', `${id}.wake-inbox.json`);
+// 승인 폴더와 같은 namespace 규칙: 승인 폴더가 바탕 폴더 그대로면(namespace 없음) inbox도 바탕 폴더
+const inboxFor = (root) => (path.resolve(root) === path.resolve(store.ROOT) ? INBOX_BASE : path.join(INBOX_BASE, path.basename(root)));
 
 function alive(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
@@ -90,7 +97,7 @@ function saveOffset(file, offset, pending) {
 const noticeKey = (l) => (l.kind === 'stuck' ? `${l.id} · stuck · ` : `${l.id} · ${l.kind} · ${l.decision}`);
 
 // 대화 기록 끝부분(2MB)에 알림이 없는 결정 줄. 기록을 못 읽으면 전달된 것으로 본다(중복 알림보다 낫다)
-function undelivered(transcriptPath, lines) {
+function undelivered(transcriptPath, lines, key = noticeKey) {
   if (!transcriptPath || !lines || !lines.length) return [];
   let tail;
   try {
@@ -107,7 +114,7 @@ function undelivered(transcriptPath, lines) {
   } catch {
     return [];
   }
-  return lines.filter((l) => l && typeof l.id === 'string' && !tail.includes(noticeKey(l)));
+  return lines.filter((l) => l && typeof l.id === 'string' && !tail.includes(key(l)));
 }
 
 function sizeOf(file) {
@@ -175,51 +182,76 @@ function message(root, lines) {
   return [head, ...lines.map((l) => '- ' + summarize(root, l))].join('\n');
 }
 
+// 음성 요청: to가 이 세션 이름인 줄
+const forMeVoice = (line, name) => !!(line && name && typeof line.id === 'string' && line.to === name);
+const voiceKey = (l) => `[음성 요청] ${l.id} · `;
+function voiceMessage(lines) {
+  const head = `[음성 요청] 이 세션 앞 요청 ${lines.length}건이 들어왔습니다(사용자 음성 → session.ps1 ask). 원문은 wy-ops-inbox의 requests/<id>.txt.`;
+  return [head, ...lines.map((l) => '- ' + voiceKey(l) + clip(l.text, 1000))].join('\n');
+}
+
 // 대기 본체. 알릴 문구를 돌려주거나(깨움) 세션이 끝날 때까지 기다린다. 시험에서 listAgents·pollMs·shouldStop을 바꿔 끼운다
-async function wait(input, { root, listAgents, pollMs = POLL_MS, shouldStop = () => false, parentPid = Number(process.env.CLAUDE_PID) } = {}) {
+async function wait(input, { root, inbox, listAgents, pollMs = POLL_MS, shouldStop = () => false, parentPid = Number(process.env.CLAUDE_PID) } = {}) {
   const id = String((input && input.session_id) || '');
   if (!ID_RE.test(id)) return null;
   root = root || store.rootFor(input.cwd || process.cwd());
-  const log = store.paths(root).log;
+  inbox = inbox || inboxFor(root);
   const lock = lockFile(root, id);
-  const state = stateFile(root, id);
+  // 지켜볼 로그 둘: 승인 결정, 음성 요청. 각자 offset·pending을 따로 둔다
+  const sources = [
+    { log: store.paths(root).log, state: stateFile(root, id), mine: forMe, text: (ls) => message(root, ls), key: noticeKey },
+    { log: path.join(inbox, 'requests.log'), state: inboxStateFile(root, id), mine: forMeVoice, text: voiceMessage, key: voiceKey },
+  ];
   if (!acquire(lock)) return null;
   try {
-    let { offset, pending } = readState(state);
-    if (offset === null) {
-      offset = sizeOf(log);
-      saveOffset(state, offset);
-    } else if (pending) {
-      // 지난번 깨움이 전달되지 않았으면(대화 기록에 없음) 한 번만 다시 알린다. 다시 알린 것은 더 확인하지 않는다
-      saveOffset(state, offset);
-      const missed = undelivered(input.transcript_path, pending);
-      if (missed.length) return message(root, missed);
+    const missed = [];
+    for (const s of sources) {
+      const { offset, pending } = readState(s.state);
+      s.offset = offset;
+      if (offset === null) {
+        s.offset = sizeOf(s.log); // 처음 뜬 세션은 로그 끝에서 시작(없으면 0)
+        saveOffset(s.state, s.offset);
+      } else if (pending) {
+        // 지난번 깨움이 전달되지 않았으면(대화 기록에 없음) 한 번만 다시 알린다. 다시 알린 것은 더 확인하지 않는다
+        saveOffset(s.state, offset);
+        const m = undelivered(input.transcript_path, pending, s.key);
+        if (m.length) missed.push(s.text(m));
+      }
     }
+    if (missed.length) return missed.join('\n');
     let name = null;
     const list = listAgents || require('../agentsReader').readAgents;
     for (;;) {
       if (shouldStop()) return null;
       if (parentPid && !alive(parentPid)) return null; // 세션이 끝났는데 남은 경우
-      const { lines, next } = readNewLines(log, offset);
-      if (lines.length) {
+      const fresh = sources.map((s) => readNewLines(s.log, s.offset));
+      if (fresh.some((f) => f.lines.length)) {
         try {
           const me = ((await list()) || []).find((s) => s && s.sessionId === id);
           name = (me && me.name) || name;
         } catch {
           // 목록을 못 읽으면 앞서 찾은 이름을 쓴다
         }
-        const mine = lines.filter((l) => forMe(l, name));
         if (!name) {
           // 이름을 모르면 이 줄들을 넘기지 않고 조금 뒤 다시 본다(claude agents를 자주 부르지 않게 30초 간격)
           await sleep(pollMs * 15);
           continue;
         }
-        offset = next;
-        saveOffset(state, offset, mine.length ? mine : null);
-        if (mine.length) return message(root, mine);
-      } else if (next !== offset) {
-        offset = next;
-        saveOffset(state, offset);
+        const out = [];
+        sources.forEach((s, i) => {
+          const mine = fresh[i].lines.filter((l) => s.mine(l, name));
+          s.offset = fresh[i].next;
+          saveOffset(s.state, s.offset, mine.length ? mine : null);
+          if (mine.length) out.push(s.text(mine));
+        });
+        if (out.length) return out.join('\n');
+      } else {
+        sources.forEach((s, i) => {
+          if (fresh[i].next !== s.offset) {
+            s.offset = fresh[i].next;
+            saveOffset(s.state, s.offset);
+          }
+        });
       }
       await sleep(pollMs);
     }
@@ -249,4 +281,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { wait, acquire, release, readNewLines, forMe, summarize, message, alive, lockFile, stateFile, undelivered };
+module.exports = { wait, acquire, release, readNewLines, forMe, summarize, message, voiceMessage, alive, lockFile, stateFile, inboxStateFile, inboxFor, undelivered };
