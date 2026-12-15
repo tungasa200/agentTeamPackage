@@ -16,6 +16,10 @@
 #                                       pm은 start·rotate·prep 대신 이 명령을 쓴다.
 #                                       latest는 가장 최근 pm 인수인계 파일(없으면 인수인계 없이). 이미 백그라운드 pm이 실행 중이면 거부한다. pm 세션 교체 중이면 -Force(이전 pm id를 새 pm 첫 지시에 넣어 새 pm이 멈추게 함, 이전 pm은 기다림)
 #   session.ps1 wt-clean <역할>         그 역할의 worktree를 지운다(커밋하지 않은 변경·병합 안 된 커밋이 있거나 세션이 실행 중이면 멈춤). 가지는 남긴다
+#   session.ps1 ask "<요청>"            pm에 쉬운 말 요청을 넣는다(A4·D-55, 폰에서 ssh 한 줄). ~/.claude/wy-ops-inbox/<namespace>/requests/<id>.txt를 쓰고
+#   session.ps1 ask -b64 <base64>       requests.log에 {id,at,to,text,from:'voice'} 한 줄을 덧붙인다. 쉬는 pm은 결정 깨우기 훅이 그 줄을 보고 깨운다.
+#                                       pm이 실행 중이 아니면 start-pm latest로 띄운다(pm은 시작 때 .done 없는 요청을 읽음). -b64는 UTF-8 글의 base64(ssh에서 한글이 깨지지 않게)
+#   session.ps1 voice                   태스크 끝 소리용 보고(~/.claude/wy-ops-reports/<namespace>/voice-latest.txt)를 UTF-8로 출력한다(termux-tts-speak로 읽음)
 # 메모리 관문(D-39): start·rotate·prep·adopt·start-pm은 세션을 띄우기 전에 여유 메모리를 보고 wy-ops.json memory.blockFreeMB(기본 500) 미만이면
 #   memory.waitSec(기본 300초) 동안 30초마다 다시 보고(N4), 그래도 모자라면 띄우지 않는다. claude 시작이 실패하면 한 번 다시 시도한다(N10).
 #   -Force는 이 관문과 함께 세션 교체 기준(start)·실행 중인 pm 확인(start-pm)도 넘긴다. 무거운 작업(빌드·전체 시험) 전 확인은 역할 규칙 그대로
@@ -25,7 +29,7 @@
 #   worktree.deps의 폴더에 npm ci --prefer-offline(node_modules가 없거나 lock이 더 새로울 때). 이 스크립트가 쓰는 git은 worktree list·add·merge --ff-only·
 #   status·rev-list·show-ref·branch --show-current·worktree prune·worktree remove(wt-clean)뿐이다(고정 목록)
 #   worktree를 준비하지 못하면(목록에 없는 폴더·의존성 설치 실패 등) 그 역할만 띄우지 않고 throw한다. pm은 그 역할을 '실패'로 기록하고 다른 역할을 계속 띄운다(N11)
-param([Parameter(Mandatory)][ValidateSet('list','health','start','stop','prep','rotate','adopt','pm-cmd','pin','unpin','attach','start-pm','wt-clean')][string]$Cmd, [string]$Role, [string]$Prompt, [switch]$Force)
+param([Parameter(Mandatory)][ValidateSet('list','health','start','stop','prep','rotate','adopt','pm-cmd','pin','unpin','attach','start-pm','wt-clean','ask','voice')][string]$Cmd, [string]$Role, [string]$Prompt, [switch]$Force, [switch]$B64, [Parameter(ValueFromRemainingArguments)][string[]]$Rest)
 
 # claude.exe가 stderr로 진행 문구를 내면 PowerShell 5.1이 'Stop'에서 오류로 끊어 버려 백그라운드 시작이 실패한다
 $ErrorActionPreference = 'Continue'
@@ -93,7 +97,7 @@ if (-not $Roles.Count -or -not $PmRole) { throw "프로젝트 설정 $Repo\.clau
 function Get-TranscriptDir($dir) { "$env:USERPROFILE\.claude\projects\" + (([string]$dir).TrimEnd('\', '/') -replace '[^A-Za-z0-9]', '-') }
 $Transcripts = Get-TranscriptDir $Repo
 if ($Cmd -in 'start','rotate','prep' -and $Role -eq $PmRole) { throw "$PmRole 은 start-pm을 쓰세요(세션 교체: pm-cmd)" }
-if ($Cmd -notin 'list','health','pm-cmd','start-pm' -and $Role -notin $Roles -and -not ($Cmd -in 'attach','stop' -and $Role -eq $PmRole)) { throw "역할 이름이 아닙니다: $Role (예: $($Roles[-1]))" }
+if ($Cmd -notin 'list','health','pm-cmd','start-pm','ask','voice' -and $Role -notin $Roles -and -not ($Cmd -in 'attach','stop' -and $Role -eq $PmRole)) { throw "역할 이름이 아닙니다: $Role (예: $($Roles[-1]))" }
 
 # PowerShell 5.1의 ConvertFrom-Json은 JSON 배열을 한 덩어리로 넘기므로 괄호로 풀어서 넘긴다
 # 이 PC의 모든 프로젝트 세션(pins.json처럼 PC 전체를 보는 정리에만 쓴다)
@@ -321,6 +325,9 @@ function Start-New($name, $handoff, $dir) {
   Start-Bg @('--bg', '--agent', $name, '--name', $name, $first) $dir
 }
 
+# ask·voice의 프로젝트 폴더: 승인 폴더(approvalStore.js rootFor)와 같은 규칙 — namespace가 알맞은 이름이면 그 아래, 아니면 바탕 폴더 바로 아래
+$ns = [string]$Ops.approvals.namespace
+$NsSub = if ($ns -cmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$') { "\$ns" } else { '' }
 # start·prep·start-pm은 새 프로세스를 띄울 때만 그 자리에서 본다(띄우지 않으면 막지도 기다리지도 않음, [pm 결정])
 if ($Cmd -in 'rotate', 'adopt') { Assert-Memory }
 switch ($Cmd) {
@@ -461,6 +468,36 @@ switch ($Cmd) {
     }
     Invoke-Git @('-C', $Repo, 'worktree', 'remove', $dir) 'worktree 지우기'
     "$Role worktree를 지웠습니다. 가지 wt/$Role 은 남겼습니다(지우려면 $($Ops.commitRole)에 git branch -d wt/$Role 요청)."
+  }
+  'ask' {
+    # ssh로 받는 쪽(Termux)은 UTF-8이다. 오류 문구도 UTF-8로 나가게 맨 앞에서
+    $utf8 = New-Object Text.UTF8Encoding $false
+    [Console]::OutputEncoding = $utf8
+    # 글은 두 번째 자리부터(따옴표 없이 ssh로 넘어와 낱말이 나뉘어도 이어 붙인다). -b64면 UTF-8 base64
+    $text = (@($Role, $Prompt) + @($Rest) | Where-Object { $_ }) -join ' '
+    if ($B64) {
+      try { $text = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(($text -replace '\s', ''))) }
+      catch { throw "-b64 글을 풀지 못했습니다(UTF-8 글의 base64를 주세요)." }
+    }
+    $text = $text.Trim()
+    if (-not $text) { throw '요청 글이 비었습니다. 예: session.ps1 ask "로그인 화면 글씨 키워 줘"' }
+    $inbox = "$env:USERPROFILE\.claude\wy-ops-inbox$NsSub"
+    $null = New-Item -ItemType Directory -Force "$inbox\requests"
+    $id = (Get-Date).ToString('yyyyMMdd-HHmmss') + '-' + ('{0:x4}' -f (Get-Random -Maximum 65536))
+    # 본문 파일을 먼저 쓰고 로그 줄을 덧붙인다(훅이 줄을 본 때 파일이 이미 있게)
+    [IO.File]::WriteAllText("$inbox\requests\$id.txt", $text, $utf8)
+    $line = [ordered]@{ id = $id; at = (Get-Date).ToString('o'); to = $PmRole; text = $text; from = 'voice' } | ConvertTo-Json -Compress
+    [IO.File]::AppendAllText("$inbox\requests.log", $line + "`n", $utf8)
+    "요청을 넣었습니다($id): $text"
+    if (-not @(Get-Sessions | Where-Object { $_.name -eq $PmRole -and (Test-Running $_) }).Count) {
+      "$PmRole 이 실행 중이 아니라 띄웁니다. 시작하면 이 요청을 읽습니다."
+      & $PSCommandPath start-pm latest
+    }
+  }
+  'voice' {
+    $f = "$env:USERPROFILE\.claude\wy-ops-reports$NsSub\voice-latest.txt"
+    [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
+    if (Test-Path -LiteralPath $f) { [IO.File]::ReadAllText($f, [Text.Encoding]::UTF8).Trim() } else { '아직 소리용 보고가 없습니다.' }
   }
   { $_ -in 'pin','unpin' } {
     $pinFile = "$env:USERPROFILE\.claude\jobs\pins.json"
