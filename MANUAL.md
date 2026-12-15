@@ -344,13 +344,13 @@ claude daemon은 바탕화면 로그온에서(0.8.2): 백그라운드 세션은 
 
 아래 `<프로젝트>`는 호스트의 프로젝트 폴더입니다(예: `C:\projects\내프로젝트`).
 - 말로 요청: `ssh <호스트> "powershell -NoProfile -File <프로젝트>\.claude\skills\pm-ops\scripts\session.ps1 ask -b64 $(termux-speech-to-text | base64 -w0)"`. 폰이 들은 말을 글로 바꾸고, 한글이 깨지지 않게 base64로 보냅니다.
-- 글로 요청: `ssh <호스트> "powershell -NoProfile -File <프로젝트>\.claude\skills\pm-ops\scripts\session.ps1 ask 로그인 화면 글씨 키워 줘"`. 한글이 깨지면 `ask -b64 $(echo -n '<요청>' | base64 -w0)`로 보냅니다.
+- 글로 요청: `ssh <호스트> "powershell -NoProfile -File <프로젝트>\.claude\skills\pm-ops\scripts\session.ps1 ask -b64 $(echo -n '로그인 화면 글씨 키워 줘' | base64 -w0)"`. 글도 -b64로 보냅니다. 글을 그대로 넘기면 Termux 셸과 호스트 ssh 기본 셸(PowerShell)이 글을 명령으로 읽어 `;` 뒤를 다른 명령으로 실행하고 `$()`·따옴표·`&`를 해석하며, `-Force`·`-b`처럼 `-`로 시작하는 말을 옵션으로 받습니다. 글 속 작은따옴표는 `'\''`로 씁니다.
 - 보고 듣기: `ssh <호스트> "powershell -NoProfile -File <프로젝트>\.claude\skills\pm-ops\scripts\session.ps1 voice" | termux-tts-speak`.
 
 동작:
 - 요청은 호스트의 `~/.claude/wy-ops-inbox/<namespace>/`에 쌓입니다(`requests.log` 한 줄과 본문 `requests/<id>.txt`, namespace는 `.claude/wy-ops.json`의 `approvals.namespace`). `ask`는 넣은 요청 id를 출력합니다.
 - 쉬고 있는 pm은 결정 깨우기 훅이 '[음성 요청]'으로 깨웁니다. pm이 실행 중이 아니면 `ask`가 `start-pm latest`로 pm을 띄우고, pm은 시작할 때 처리하지 않은 요청을 읽습니다.
-- pm은 요청을 태스크로 풀어 그 내용을 쉬운 말 한 문단으로 `voice-latest.txt`에 쓰고(되읽기), 묻지 않고 진행합니다. 처리한 요청에는 `requests/<id>.done`이 생깁니다. 요청 직후 '보고 듣기'를 하면 이 되읽기를 들을 수 있습니다.
+- pm은 요청을 태스크로 풀어 그 내용을 쉬운 말 한 문단으로 `voice-latest.txt`에 쓰고(되읽기), 묻지 않고 진행합니다. 처리한 요청에는 `requests/<id>.done`이 생깁니다. 요청하고 잠시 뒤 '보고 듣기'를 하면 이 되읽기를 들을 수 있습니다. pm이 깨어 처리하기 전이면 이전 보고가 나옵니다.
 - 태스크가 끝나면 커밋 세션이 푸시 카드를 올리면서 무엇이 됐고 무엇이 남았는지를 소리용 한 문단으로 남깁니다(`~/.claude/wy-ops-reports/<namespace>/voice-latest.txt`, 지난 것은 `voice-<날짜시각>.txt`). 푸시 승인은 여전히 승인 센터 카드에서 합니다.
 
 ### 3-6. 권한 확인 창 끄기(처음 한 번, 사람이 함)
@@ -510,7 +510,7 @@ rollback은 설치본(current)만 바꿉니다. 껍데기 확장 내용이 다�
 | `pin` / `unpin` | 실행 중인 세션을 메모리 부족 정리에서 빼기 / 되돌리기 | `… session.ps1 pin AB-commit` |
 | `attach` | 실행 중인 역할 세션(pm 포함)에 붙기. 원격 터미널에서 쓰고, 빠져나와도 세션은 계속 돎 | `… session.ps1 attach AB-pm` |
 | `wt-clean` | 역할 worktree 지우기(2-6). 실행 중·미커밋·미병합이면 멈춤, 가지는 남김 | `… session.ps1 wt-clean AB-qa` |
-| `ask` | pm에 쉬운 말 요청 넣기(폰에서 ssh로, 3-5b). pm이 없으면 띄움. `-b64`는 UTF-8 글의 base64 | `… session.ps1 ask 로그인 화면 글씨 키워 줘`, `… ask -b64 <base64>` |
+| `ask` | pm에 쉬운 말 요청 넣기(폰에서 ssh로, 3-5b). pm이 없으면 띄움. `-b64`는 UTF-8 글의 base64 | `… session.ps1 ask "로그인 화면 글씨 키워 줘"`, 폰에서는 `… ask -b64 <base64>` |
 | `voice` | 소리용 보고(되읽기·태스크 끝 보고) 출력(3-5b) | `… session.ps1 voice` |
 
 `start`·`rotate`·`prep`·`adopt`·`start-pm`은 여유 메모리가 `memory.blockFreeMB`(기본 500MB) 미만이면 세션을 띄우지 않습니다. `-Force`는 이 관문과 함께 세션 교체 기준(`start`)과 실행 중인 pm 확인(`start-pm`)도 넘깁니다.
