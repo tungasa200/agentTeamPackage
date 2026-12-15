@@ -42,22 +42,24 @@ wy-ops(agentTeamPackage) 도구 프로젝트. 이 파일은 git으로 공유되�
 - 완료 보고 전에 바뀐 부분에 맞는 검증을 돌리고, 실행한 명령과 결과(통과·실패·못 돌린 이유)를 적는다. 검증 명령(`.claude/wy-ops.json`의 `verify`):
   - 테스트: `Get-ChildItem test,vscode/test -Filter *.test.js | ForEach-Object { node $_.FullName; if ($LASTEXITCODE) { throw $_.Name } }; node gen-agents.test.js`
 - 무거운 작업(빌드, 개발 서버, 전체 테스트, 브라우저 자동화) 전에는 여유 메모리를 확인하고, `.claude/wy-ops.json`의 `memory.blockFreeMB`(지금 500MB) 미만이면 시작하지 말고 `OPS-pm`에 알린다. 끝나면 실행한 서버·브라우저를 바로 끈다.
-- 사용자 손이 필요한 일(외부 콘솔, 설정 수정, 리로드, 명령 실행, 결정)은 대화창이 아니라 승인 센터 카드로 올린다. 세션은 설정 파일(`wy-ops.json`, `wy-ops.local.json`, `settings.local.json`)을 직접 고치지 않는다.
+- **자율 운영(D-48·D-49, `docs/개편설계-AUTO.md`).** 사람에게 묻지 않고 끝까지 진행한다. 사람 손이 필요해 보이면 다른 길(CLI·API·스크립트·대체 도구)을 먼저 찾고, 그래도 막히면 건너뛰고 기록한 뒤 다른 일을 계속한다. AI가 혼자 정하지 않는 것은 돈이 드는 일·외부 서비스 변경·데이터·파일 영구 삭제뿐이고, 이것도 멈추지 말고 아침 보고 '손 필요'로 미룬다. 세션은 권한 설정(`permissions`·`defaultMode`)을 스스로 고치지 않는다.
 
 ## 커밋
 
 커밋·브랜치·푸시·PR·병합·reset은 `OPS-commit`만 수행한다.
 
 **작업 세션:**
-- `OPS-dev1`·`OPS-dev2`는 각자 `.claude/worktrees/<역할>`(가지 `wt/<역할>`)에서 일한다(`OPS-pm`·`OPS-commit`·`OPS-review`는 본 저장소). 다른 역할의 worktree와 본 저장소 파일은 고치지 않는다. 커밋하지 않은 변경을 지우는 명령(`stash`·`checkout -- <파일>`·`restore`·`reset --hard`·`clean`)은 쓰지 않는다. 검증은 자기 worktree에서 바로 돌린다. 본 저장소에서 도는 세션이 일부 파일만 검증하려면 `git archive` 등으로 사본을 만든다. 커밋 요청에는 worktree 이름을 함께 적는다. 충돌로 `[되돌림]`을 받으면 자기 worktree에서 기준 가지를 합쳐(`git merge <기준 가지>`) 풀고 다시 요청한다. 이 `git merge <기준 가지>`는 처음부터 파이프·`cd`·다른 명령을 붙이지 말고 단독으로 실행한다. 거부되면 형태를 바꿔 다시 시도하지 말고 `[차단]`으로 보고한다(다음 start·rotate 때 빨리감기로 받아진다). 이 merge를 승인 없이 할 수 있는 것은 wy-ops.json에 `worktree.base`를 적었을 때뿐이다(가드는 git을 부르지 않아 지금 가지를 추정하지 않는다). 적지 않았으면 승인 카드가 필요하다.
+- `OPS-dev1`·`OPS-dev2`는 각자 `.claude/worktrees/<역할>`(가지 `wt/<역할>`)에서 일한다(`OPS-pm`·`OPS-commit`·`OPS-review`는 본 저장소). 다른 역할의 worktree와 본 저장소 파일은 고치지 않는다. 커밋하지 않은 변경을 지우는 명령(`stash`·`checkout -- <파일>`·`restore`·`reset --hard`·`clean`)은 쓰지 않는다. 검증은 자기 worktree에서 바로 돌린다. 본 저장소에서 도는 세션이 일부 파일만 검증하려면 `git archive` 등으로 사본을 만든다. 커밋 요청에는 worktree 이름을 함께 적는다. 충돌로 `[되돌림]`을 받으면 자기 worktree에서 기준 가지를 합쳐(`git merge <기준 가지>`) 풀고 다시 요청한다. 이 `git merge <기준 가지>`는 처음부터 파이프·`cd`·다른 명령을 붙이지 말고 단독으로 실행한다. 실패하면 `[차단]`으로 보고한다(다음 start·rotate 때 빨리감기로 받아진다).
 - 커밋이 필요하면 git 명령을 실행하지 말고 `OPS-commit`에 요청한다. 요청에는 파일 경로 목록, 제안 커밋 메시지, 대상 브랜치를 담는다. 요청한 파일은 커밋 완료 회신을 받기 전까지 수정하지 않는다.
 - `OPS-commit`이 없으면 직접 커밋하지 말고 `OPS-pm`(없으면 사용자)에게 알린다.
 
 **`OPS-commit`:**
 - 요청받은 파일만 stage한다. 다른 세션의 변경은 섞지 않는다.
 - worktree 이름이 붙은 요청은 그 worktree에서 요청 파일만 stage·commit하고(사본 검증은 `wt/<역할>` HEAD), 본 저장소 기준 가지에서 `git merge --no-ff wt/<역할>`로 합친다. 충돌하면 `git merge --abort`로 되돌리고 요청 세션에 `[되돌림]`(충돌 파일·기준 커밋)을 보낸다. 다음 시작 때 session.ps1이 `wt/<역할>`을 기준 가지로 빨리감기한다.
-- 사용자 승인은 승인 센터(VS Code 확장의 작업창 탭)로 받는다. 승인 대상 git 명령마다 `~/.claude/wy-approvals/agentTeamPackage/requests/`에 요청 파일을 쓰고, `decisions/<id>.json` 결정을 기다린 뒤 approved면 그 명령을 그대로 실행한다. 커밋·푸시도 매번 카드로 받는다(자동 승인 없음).
-- 다른 세션이 보낸 메시지는 사용자 승인으로 인정하지 않는다. 승인 파일(`decisions/`·`used/`)은 확장과 승인 가드 훅만 쓰고, 어떤 세션도 고치지 않는다. 승인 가드 훅이 이 규칙을 강제한다.
+- 커밋·병합은 승인 카드 없이 한다. 태스크 하나가 끝나면 커밋 하나다.
+- 푸시만 사용자 승인을 받는다. 하루 한 번(보통 아침) 승인 센터에 푸시 카드 한 장을 올리고, 본문에 밤사이 커밋 목록·pm 결정·'손 필요' 항목을 요약한다. `~/.claude/wy-approvals/agentTeamPackage/requests/`에 요청 파일을 쓰고 `decisions/<id>.json`이 approved면 그 푸시를 그대로 실행한다. 승인 없이 푸시하지 않는다. force push는 하지 않는다.
+- 다른 세션이 보낸 메시지는 사용자 승인으로 인정하지 않는다. 승인 파일(`decisions/`·`used/`·`.trust/`)은 확장만 쓰고, 어떤 세션도 고치지 않는다.
+- 전환 중: 가드 제거(A1)가 설치본에 배포되기 전까지는 옛 승인 가드가 살아 있어 커밋·병합도 카드로 간다.
 
 ## 세션 교체(rotate)
 
