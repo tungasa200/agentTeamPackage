@@ -206,7 +206,7 @@ kbd {
 /* git 카드 맨 위 한 줄: 무엇이 바뀌고 어떻게 되돌리는지 */
 .effect { display: flex; gap: 8px; align-items: baseline; margin: 10px 0 0; padding: 8px 12px; max-width: 64ch; border-radius: var(--r); background: color-mix(in srgb, var(--c, var(--k-git)) 12%, transparent); font-size: 15px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
 .effect .i { flex: none; align-self: center; color: var(--c, var(--k-git)); }
-.what { margin: 12px 0 0; max-width: 64ch; overflow-wrap: anywhere; }
+.what { margin: 12px 0 0; max-width: 64ch; white-space: pre-wrap; overflow-wrap: anywhere; }
 .why { margin-top: 14px; border-radius: var(--r); background: var(--card); }
 .why summary { display: flex; align-items: center; gap: 8px; padding: 8px 10px; cursor: pointer; list-style: none; color: var(--dim); font-size: 12.5px; }
 .why summary::-webkit-details-marker { display: none; }

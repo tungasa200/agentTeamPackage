@@ -260,7 +260,19 @@ function screenBehavior(jsdom) {
   s8.id('reset-anchors').click();
   assert.deepStrictEqual(s8.posted.pop(), { type: 'resetAnchors' }, '고정 초기화 보냄');
 
-  assert.deepStrictEqual([...s.errors, ...s2.errors, ...s3.errors, ...s4.errors, ...s5.errors, ...s6.errors, ...s7.errors, ...s8.errors], [], '화면 오류 없음');
+  // 아침 푸시 카드(D-49): 커밋 목록은 처음부터 펼침(접을 수 있음), 긴 요약은 detail에 줄바꿈 그대로
+  const s9 = screen(jsdom, 1000);
+  const commits = Array.from({ length: 60 }, (_, i) => ({ hash: `abcdef${i}`, subject: `태스크 ${i}` }));
+  const nightly = '밤사이 결정\n- D-50 가\n\n손 필요\n- 결제 확인';
+  s9.send({ type: 'state', state: { ...STATE, untrusted: [], roleWarnings: [], pending: [card({ id: 'm1', kind: 'push', title: '아침 푸시', branch: 'main', command: 'git push', commits, files: [], fileCount: null, verification: 'verify 통과', effect: '원격 main에 60개 커밋 올림', effectAuto: false, detail: nightly })] } });
+  assert.strictEqual(s9.d.querySelectorAll('#files-list-m1 li').length, 60, '푸시 카드는 커밋 목록 펼침');
+  assert.strictEqual(s9.id('files-m1').getAttribute('aria-expanded'), 'true');
+  s9.id('files-m1').click();
+  assert.ok(!s9.id('files-list-m1') && s9.id('files-m1').getAttribute('aria-expanded') === 'false', '눌러서 접음');
+  assert.strictEqual([...s9.d.querySelectorAll('.detail-text')].pop().textContent, nightly, '요약 줄바꿈 그대로');
+  assert.ok(!s2.id('files-list-g1'), '푸시 아닌 카드는 접힌 채');
+
+  assert.deepStrictEqual([...s.errors, ...s2.errors, ...s3.errors, ...s4.errors, ...s5.errors, ...s6.errors, ...s7.errors, ...s8.errors, ...s9.errors], [], '화면 오류 없음');
 }
 
 // 선택지 input은 .sr-only(position:absolute)라 기준 상자가 없으면 .wy에 붙어 .dt와 함께 스크롤되지 않는다.

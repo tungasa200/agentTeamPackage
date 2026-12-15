@@ -48,6 +48,22 @@ store.decide('multi2', 'approved', { root: dir });
 assert.strictEqual((gev(multi.replace(/\n/g, ' ')) || {}).decision, 'allow', '가드: 공백으로 바꾼 명령도 전처럼 대조됨');
 assert.strictEqual((gev(multi) || {}).decision, 'deny', '가드: 쓴 승인은 다시 못 씀');
 
+// 아침 푸시 카드(D-49): 밤사이 커밋 목록과 긴 요약(detail)이 잘리지 않는다
+const longDetail = '밤사이 결정\n' + '- 항목\n'.repeat(1000);
+const night = read({ kind: 'push', session: 'WY-commit', command: 'git push', ...filled, commits: Array.from({ length: 120 }, (_, i) => ({ hash: String(i), subject: 's' })), detail: longDetail });
+assert.strictEqual(night.commits.length, 120, '커밋 120개 그대로');
+assert.strictEqual(night.detail.length, Math.min(longDetail.length, 8000), 'detail은 8000자까지');
+
+// 옛 카드 호환(E5): 가드를 쓰는 프로젝트의 커밋·병합 카드는 그대로 읽히고 결정된다
+for (const kind of ['commit', 'merge']) {
+  const old = { kind, session: 'WY-commit', command: `git ${kind} x`, branch: 'main', files: ['a.js'], verification: '시험 통과', ...filled };
+  const r = read(old);
+  assert.ok(!r.broken, `${kind} 카드 형식 오류 아님`);
+  assert.deepStrictEqual([r.kind, r.command, r.branch, r.files, r.verification], [kind, old.command, 'main', ['a.js'], '시험 통과'], `${kind} 카드 칸 그대로`);
+  fs.writeFileSync(path.join(p.requests, `old-${kind}.json`), JSON.stringify(old));
+  assert.strictEqual(store.decide(`old-${kind}`, 'approved', { root: dir }).command, old.command, `${kind} 카드 결정 command 그대로`);
+}
+
 // 정상 카드는 네 칸을 그대로 넘긴다
 const ok = read(choice);
 assert.ok(!ok.broken, ok.broken);
