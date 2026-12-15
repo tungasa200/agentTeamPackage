@@ -332,6 +332,27 @@ claude daemon은 바탕화면 로그온에서(0.8.2): 백그라운드 세션은 
 
 끊긴 SSH 접속이 남기는 프로세스(0.10.0): Remote-SSH 접속 하나마다 호스트에 PowerShell 3단과 VS Code 실행기 묶음(약 310MB)이 생깁니다. 접속이 끊겨도 Windows는 이 묶음을 끄지 않아 쌓입니다. 접속 PC의 SSH 로그인이 관리자라 묶음도 관리자 소유이고, 일반 세션은 끄지 못합니다. `templates/connect/ssh-orphans.ps1`이 묶음을 판정합니다. 다음 묶음은 남깁니다: 살아 있는 접속 아래, 지금 VS Code 서버(`~/.vscode-server/cli/servers/*/pid.txt`)를 품은 것, 가장 최근의 에이전트 호스트 관리 프로세스, 껍데기 말고 일하는 프로세스가 있는 것, 30분이 안 된 것(`-MinAgeMinutes`). 나머지만 정리 후보로 냅니다. doctor '호스트' 줄과 세션 현황 프로세스 블록에 후보 수·MB가 보입니다. 세션 현황(0.11.0)은 SSH 원격 창처럼 관리자 권한으로 돈 창에서 그 줄 옆 [정리]로 바로 끄고, 후보를 보면 10분에 한 번까지 저절로도 끕니다(같은 스크립트·같은 규칙, 끄기 직전 다시 판정, 결과는 한 줄로). 호스트에서 직접 연 일반 권한 창에는 [정리]가 없고 자동 정리도 하지 않습니다. `install.ps1 host`를 하지 않은 PC(SSH 기본 셸이 Windows PowerShell이 아님)에는 줄·버튼·자동 정리가 모두 나오지 않습니다. 자동 정리용 판정은 세션 현황이 떠 있는 동안 10분마다 돕니다(프로세스 블록을 접어 두거나 다른 탭을 보고 있어도). 줄 표시용 60초 판정은 블록을 펼쳤을 때만 돕니다. VS Code 창을 닫으면 자동 정리도 멈춥니다. 바로 정리하려면 호스트의 관리자 PowerShell에서 `& "$env:USERPROFILE\.wy-tools\wy-ops\current\templates\connect\ssh-orphans.ps1" -Stop`을 실행합니다. 인수 없이 실행하면 판정만 하고 끄지 않습니다. 부모가 없다는 것만 보고 끄면 지금 쓰는 서버까지 끄게 되므로 직접 끄지 않습니다.
 
+### 3-5b. 폰으로 말해서 일 시키기·보고 듣기
+
+밖에서 폰(안드로이드)에 말하면 호스트의 pm에 요청이 들어가고, pm이 한 일을 폰이 소리로 읽어 줍니다. 폰이 Tailscale 위에서 호스트에 ssh로 들어가 `session.ps1 ask`·`voice`를 부르는 방식이라 새 서비스나 돈이 들지 않습니다. 호스트는 3-5를 마친 상태여야 합니다.
+
+준비(한 번):
+1. 폰에 Termux와 Termux:API 앱을 설치합니다(F-Droid나 GitHub 배포본. Play 스토어 판은 오래돼 맞지 않음). 폰도 호스트와 같은 Tailscale 계정에 로그인합니다.
+2. Termux에서 `pkg install openssh termux-api`를 실행하고, 키를 만듭니다: `ssh-keygen -t ed25519`.
+3. 폰 공개키(`cat ~/.ssh/id_ed25519.pub`의 한 줄)를 호스트의 관리자 PowerShell에서 등록합니다: `<설치> host --add-key '<폰 공개키>'`. 접속 PC 키를 넣던 것과 같은 명령입니다.
+4. 폰에서 `ssh <호스트 계정>@<호스트의 Tailscale 이름>`으로 한 번 들어가 호스트 키를 받아 둡니다(아래 명령은 이 줄의 `<호스트 계정>@<호스트의 Tailscale 이름>`을 `<호스트>`로 씀). 음성 인식을 처음 부를 때 마이크 권한을 허락합니다.
+
+아래 `<프로젝트>`는 호스트의 프로젝트 폴더입니다(예: `C:\projects\내프로젝트`).
+- 말로 요청: `ssh <호스트> "powershell -NoProfile -File <프로젝트>\.claude\skills\pm-ops\scripts\session.ps1 ask -b64 $(termux-speech-to-text | base64 -w0)"`. 폰이 들은 말을 글로 바꾸고, 한글이 깨지지 않게 base64로 보냅니다.
+- 글로 요청: `ssh <호스트> "powershell -NoProfile -File <프로젝트>\.claude\skills\pm-ops\scripts\session.ps1 ask 로그인 화면 글씨 키워 줘"`. 한글이 깨지면 `ask -b64 $(echo -n '<요청>' | base64 -w0)`로 보냅니다.
+- 보고 듣기: `ssh <호스트> "powershell -NoProfile -File <프로젝트>\.claude\skills\pm-ops\scripts\session.ps1 voice" | termux-tts-speak`.
+
+동작:
+- 요청은 호스트의 `~/.claude/wy-ops-inbox/<namespace>/`에 쌓입니다(`requests.log` 한 줄과 본문 `requests/<id>.txt`, namespace는 `.claude/wy-ops.json`의 `approvals.namespace`). `ask`는 넣은 요청 id를 출력합니다.
+- 쉬고 있는 pm은 결정 깨우기 훅이 '[음성 요청]'으로 깨웁니다. pm이 실행 중이 아니면 `ask`가 `start-pm latest`로 pm을 띄우고, pm은 시작할 때 처리하지 않은 요청을 읽습니다.
+- pm은 요청을 태스크로 풀어 그 내용을 쉬운 말 한 문단으로 `voice-latest.txt`에 쓰고(되읽기), 묻지 않고 진행합니다. 처리한 요청에는 `requests/<id>.done`이 생깁니다. 요청 직후 '보고 듣기'를 하면 이 되읽기를 들을 수 있습니다.
+- 태스크가 끝나면 커밋 세션이 푸시 카드를 올리면서 무엇이 됐고 무엇이 남았는지를 소리용 한 문단으로 남깁니다(`~/.claude/wy-ops-reports/<namespace>/voice-latest.txt`, 지난 것은 `voice-<날짜시각>.txt`). 푸시 승인은 여전히 승인 센터 카드에서 합니다.
+
 ### 3-6. 권한 확인 창 끄기(처음 한 번, 사람이 함)
 
 역할 세션은 화면 뒤에서 돕니다. 세션이 "이 명령을 실행해도 될까요?" 창을 띄우면 누를 사람이 없어 그대로 멈춥니다. 그래서 처음 한 번, 사람이 그 프로젝트에서만 이 확인 창을 꺼 둡니다(Claude Code의 `bypassPermissions` 모드, D-49).
@@ -489,6 +510,8 @@ rollback은 설치본(current)만 바꿉니다. 껍데기 확장 내용이 다�
 | `pin` / `unpin` | 실행 중인 세션을 메모리 부족 정리에서 빼기 / 되돌리기 | `… session.ps1 pin AB-commit` |
 | `attach` | 실행 중인 역할 세션(pm 포함)에 붙기. 원격 터미널에서 쓰고, 빠져나와도 세션은 계속 돎 | `… session.ps1 attach AB-pm` |
 | `wt-clean` | 역할 worktree 지우기(2-6). 실행 중·미커밋·미병합이면 멈춤, 가지는 남김 | `… session.ps1 wt-clean AB-qa` |
+| `ask` | pm에 쉬운 말 요청 넣기(폰에서 ssh로, 3-5b). pm이 없으면 띄움. `-b64`는 UTF-8 글의 base64 | `… session.ps1 ask 로그인 화면 글씨 키워 줘`, `… ask -b64 <base64>` |
+| `voice` | 소리용 보고(되읽기·태스크 끝 보고) 출력(3-5b) | `… session.ps1 voice` |
 
 `start`·`rotate`·`prep`·`adopt`·`start-pm`은 여유 메모리가 `memory.blockFreeMB`(기본 500MB) 미만이면 세션을 띄우지 않습니다. `-Force`는 이 관문과 함께 세션 교체 기준(`start`)과 실행 중인 pm 확인(`start-pm`)도 넘깁니다.
 

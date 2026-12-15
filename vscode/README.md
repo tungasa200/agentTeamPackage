@@ -248,6 +248,7 @@ git 명령 요청(`kind`: `commit` `push` `force-push` `branch` `delete-branch` 
 - 동작: 매 턴이 끝날 때(Stop) Claude Code가 이 훅을 백그라운드로 띄운다(`async` + `asyncRewake`). 훅은 `decisions.log`를 2초마다 보다가 이 세션 앞 줄이 붙으면 한 줄 요약을 stderr에 쓰고 종료 코드 2로 끝난다. Claude Code는 그 요약을 system reminder로 보여 주며 쉬던 세션의 턴을 시작한다. 요약: `- <id> · <kind> · <decision> · <선택값·메모·거부 사유 앞부분>`. 자세한 내용은 `decisions/<id>.json`을 읽는다.
 - 대상: 줄의 `session`이 이 세션 이름(`claude agents --json`의 name)인 결정. 멈춤 알림(`kind: "stuck"`)은 `relatedSessions`(pm 역할)를 깨운다. `relatedSessions`의 다른 결정은 깨우지 않는다(pm이 전한다).
 - 한 번만: `sessions/<sessionId>.wake.json`에 로그를 어디까지 읽었는지 남긴다. 처음 뜬 세션은 로그 끝에서 시작해 지난 결정을 몰아 알리지 않는다. 깨운 턴 동안 들어온 결정은 그 턴이 끝난 뒤 다음 훅이 바로 알린다.
+- 음성 요청(A4, D-55): 같은 대기가 `~/.claude/wy-ops-inbox/<namespace>/requests.log`(`session.ps1 ask`가 `{id,at,to,text,from}` 한 줄을 덧붙임)도 본다. `to`가 이 세션 이름이면 `- [음성 요청] <id> · <본문>`으로 깨운다. 읽은 위치는 `sessions/<sessionId>.wake-inbox.json`에 따로 두고, 한 번만·재알림 규칙은 결정과 같다. 세션이 처음 턴을 마치기 전에 들어온 요청은 알리지 않으므로 pm이 시작할 때 `.done` 없는 요청을 직접 읽는다(MANUAL 3-5b).
 - 세션당 대기 1개: `sessions/<sessionId>.wake.lock`(대기 프로세스 pid). 살아 있는 대기가 있으면 새로 뜬 훅은 바로 끝난다. 세션이 끝나면(`claude stop`·창 닫기) Claude Code가 대기를 함께 끝낸다.
 - 시간 상한: 훅 `timeout` 86400초(24시간). 24시간 동안 턴이 한 번도 없으면 대기가 끝나고, 다음 턴부터 다시 건다.
 - 깨우지 못하는 경우: 세션이 꺼져 있음(결정 파일만 남고, pm이 `session.ps1 start`로 전한다), 설치 전 세션(`install.ps1 setup`이 settings.local.json에 훅을 넣은 뒤 새로 뜬 턴부터), 도구 하나에 오래 묶인 세션(그 도구가 끝난 뒤 알림을 본다).
