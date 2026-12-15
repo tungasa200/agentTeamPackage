@@ -13,8 +13,8 @@
     ".claude/agents/OPS-dev1.md": "6da4bf80d1833efb510e28377074483c716eca8bbbf179d765daa3d18f7f8b65",
     ".claude/agents/OPS-dev2.md": "2beb33f0f16874bd12df7bfb7c498bbb74bc14d46e3dcbb2980245649ac8a296",
     ".claude/agents/OPS-review.md": "ff4137a32a27c5c8ca2c351f44c16ac16a4255fc0cb0c93250f6b8cb67471370",
-    ".claude/skills/pm-ops/SKILL.md": "4524d776d74ce5b0dba70ac09a09e47c611bfc0996d5124d10353015e5f34368",
-    ".claude/skills/pm-ops/scripts/session.ps1": "8574a63eff70a92ef7233dfe1776a2fcfdc9b1648abce3004fe5708c08b4491a",
+    ".claude/skills/pm-ops/SKILL.md": "a930e7aa6c77b6278aa7f1ee9c9133a8c49a7c8e38209024299f33ef76afeedc",
+    ".claude/skills/pm-ops/scripts/session.ps1": "ecb49d3a537f102bffb9f7c62069c05bfcb9863cda041f92da712e3fa6c75b68",
     ".claude/skills/wy-resume-session/SKILL.md": "4220f8416a65c29f137e688cf7bc052a7f64c6d14ac9adaa7aa5a86fddf7dee0",
     ".claude/skills/wy-save-session/SKILL.md": "fc42063fb2fcfdc521c9e30cf624cb151b11f6dcb66f6cbbebf9356b0c295d5c",
     ".claude/agents/OPS-pm.md": "6b38ce0ccc22dbec98eba4fb8a65cd4f0d080398de0c7017e4b7bf68c949306f"
