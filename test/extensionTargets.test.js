@@ -102,6 +102,31 @@ function fakeRun(status = () => 0) {
   assert.deepStrictEqual(fs.readdirSync(tmpdir), []);
 }
 
+// codeIsRemoteCli(KI-10): where 첫 줄이 VS Code 서버의 remote-cli면 참. 데스크톱 code가 먼저거나 where 실패면 거짓
+{
+  const where = (stdout, status = 0) => (cmd, args) => {
+    assert.deepStrictEqual([cmd, args], ['where', ['code']]);
+    return { status, stdout, stderr: '' };
+  };
+  const REMOTE = 'C:\\Users\\me\\.vscode-server\\bin\\abc\\bin\\remote-cli\\code.cmd';
+  const DESKTOP = 'C:\\Users\\me\\AppData\\Local\\Programs\\Microsoft VS Code\\bin\\code.cmd';
+  assert.strictEqual(t.codeIsRemoteCli(where(`${REMOTE}\r\n${DESKTOP}\r\n`)), true);
+  assert.strictEqual(t.codeIsRemoteCli(where(`${DESKTOP}\r\n${REMOTE}\r\n`)), false, '데스크톱 code가 먼저면 로컬에 깔린다');
+  assert.strictEqual(t.codeIsRemoteCli(where(`${DESKTOP}\r\n`)), false);
+  assert.strictEqual(t.codeIsRemoteCli(where('', 1)), false);
+}
+
+// install skipLocal: 로컬은 code를 부르지 않고 skipped, 서버 쪽은 그대로 설치
+{
+  const h = home();
+  fs.mkdirSync(t.serverRoot(h));
+  const { run, calls } = fakeRun();
+  const r = t.install({ stubHash: 'new', stubDir, run, home: h, skipLocal: true, tmpdir: fs.mkdtempSync(path.join(tmp, 'v')) });
+  assert.deepStrictEqual(r.map((x) => [x.name, x.state]), [['local', 'skipped'], ['server', 'installed']]);
+  assert.strictEqual(calls.length, 1);
+  assert.strictEqual(calls[0].args[0], '--extensions-dir');
+}
+
 // serverStubState: doctor용
 {
   const h = home();
