@@ -43,7 +43,7 @@ try {
     const cmd = `[Console]::OutputEncoding = [Text.Encoding]::UTF8; & '${path.join(scripts, 'session.ps1')}' ${args.join(' ')}`;
     const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', cmd], {
       encoding: 'utf8', windowsHide: true, timeout: 60000,
-      env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, WY_OPS_DAEMON_LOCK: lock, WY_OPS_DAEMON_TASK: 'wy-ops-test-no-such-task', WY_OPS_DAEMON_NAME: path.basename(process.execPath), WY_OPS_FREE_MB: '99999', ...env },
+      env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, WY_OPS_DAEMON_LOCK: lock, WY_OPS_DAEMON_TASK: 'wy-ops-test-no-such-task', WY_OPS_DAEMON_NAME: path.basename(process.execPath), WY_OPS_FREE_MB: '99999', WY_OPS_MEM_WAIT_SEC: '0', WY_OPS_RETRY_SEC: '0', ...env },
     });
     return (r.stdout || '') + (r.stderr || '');
   };
@@ -132,8 +132,10 @@ try {
   fs.writeFileSync(path.join(repoDir, '.claude', 'agents', 'AB-pm.md'), '---\nname: AB-pm\n---\n');
   // 백그라운드 pm이 없으면 --agent <pm>으로 --bg, 시작 지시는 인수인계 경로 한 줄(시작 규칙은 역할 파일에)
   out = ps(['start-pm', `'${handoff}'`]);
-  assert.ok(out.includes(`BG --bg --agent AB-pm --name AB-pm "[AB-pm 시작] 인수인계: ${hp}"`), `pm은 --agent로 --bg, 인수인계 한 줄\n${out}`);
-  assert.ok(/이전 AB-pm 을 멈추세요: claude.cmd stop ide1/.test(out) && !/창을 닫으세요/.test(out), `이전 pm은 종류와 상관없이 claude stop\n${out}`);
+  assert.ok(out.includes(`BG --bg --agent AB-pm --name AB-pm "[AB-pm 시작] 인수인계: ${hp}`), `pm은 --agent로 --bg, 인수인계 한 줄\n${out}`);
+  // N6: 사용자가 보는 대화형 pm은 새 pm이 멈추지 않는다(첫 지시에 넣지 않음). 창을 닫으라는 안내만
+  assert.ok(out.includes(`인수인계: ${hp}"`) && !/이전 pm:|기다리세요/.test(out), `대화형 pm은 새 pm 첫 지시에 없음\n${out}`);
+  assert.ok(/대화형 AB-pm\(ide1, interactive\)도 실행 중입니다.*창을 닫으세요/.test(out), `대화형 pm 안내\n${out}`);
   out = ps(['start-pm']);
   assert.ok(out.includes('BG --bg --agent AB-pm --name AB-pm "[AB-pm 시작] 인수인계 없음"'), `인수인계 없이\n${out}`);
   // start-pm latest(0.10.0): 가장 최근 pm 인수인계(USERPROFILE의 .claude/session-data), 없으면 인수인계 없이
@@ -157,13 +159,22 @@ try {
   out = ps(['start-pm', `'${handoff}'`]);
   assert.ok(/이미 실행 중입니다\(bg9\)/.test(out) && !/BG /.test(out), `실행 중이면 거부\n${out}`);
   out = ps(['start-pm', `'${handoff}'`, '-Force']);
-  assert.ok(/BG --bg --agent AB-pm --name AB-pm /.test(out) && /claude.cmd stop bg9/.test(out), `-Force: 띄우고 이전 pm 멈추기 안내\n${out}`);
+  assert.ok(/BG --bg --agent AB-pm --name AB-pm /.test(out) && /이전 pm: bg9 — .*claude.cmd stop bg9"/.test(out) && /이전 AB-pm\(bg9\)은 멈추지 말고 기다리세요/.test(out), `-Force: 띄우고 새 pm이 이전 pm을 멈추게\n${out}`);
+  write([{ id: 'bg9', name: 'AB-pm', kind: 'background', status: 'idle', pid: 105, startedAt: 5, sessionId: 'f' }, { id: 'bg8', name: 'AB-pm', kind: 'background', status: 'idle', pid: 104, startedAt: 4, sessionId: 'e' }]);
+  out = ps(['start-pm', 'none', '-Force']);
+  assert.ok(out.includes('"[AB-pm 시작] 인수인계 없음 · 이전 pm: bg9, bg8 — session.ps1 list로 자기 시작을 확인한 뒤 claude.cmd stop bg9, claude.cmd stop bg8"'), `이전 pm 둘·인수인계 none\n${out}`);
+  write([]);
+  out = ps(['start-pm']);
+  assert.ok(/인수인계 없음"/.test(out) && !/이전 pm/.test(out), `이전 pm 없으면 붙이지 않음\n${out}`);
 
   // claude --bg가 실패(종료 코드≠0)하면 성공 문구 없이 실패를 알린다(0.8.2). rotate는 이전 세션을 이미 지웠다고 이어 띄우는 명령까지
   const fail = { FAKE_BG_FAIL: '1' };
   write([{ id: 'q5', name: 'AB-qa', kind: 'background', state: 'blocked', status: 'idle', pid: 301, startedAt: 1, sessionId: 'sid-q5' }]);
   out = ps(['rotate', 'AB-qa', 'none'], fail);
   assert.ok(/BGFAIL --bg --agent AB-qa/.test(out), `rotate: (멈추고 지운 뒤) 띄우기 시도\n${out}`);
+  // N10: 시작 실패는 한 번 다시 시도한다
+  assert.strictEqual((out.match(/BGFAIL /g) || []).length, 2, `두 번 시도\n${out}`);
+  assert.ok(/한 번 다시 시도합니다/.test(out) && /두 번 시도/.test(out), `다시 시도 안내\n${out}`);
   assert.ok(/백그라운드 시작 실패\(종료 코드 1\)/.test(out) && /이미 멈추고 목록에서 지웠습니다/.test(out) && out.includes('claude.cmd --bg --resume sid-q5 --name AB-qa'), `rotate 실패 안내\n${out}`);
   assert.ok(!/세션을 교체했습니다/.test(out), `실패면 성공 문구 없음\n${out}`);
   out = ps(['rotate', 'AB-qa', 'none']);
@@ -207,7 +218,10 @@ try {
   const refused = (o) => /여유 메모리 120MB가 기준 500MB\(memory\.blockFreeMB\)보다 적어/.test(o) && /-Force\(세션 교체 기준·실행 중인 pm 확인도 함께 넘김\)/.test(o) && !/BG |STOP |RM /.test(o);
   write([{ id: 'q8', name: 'AB-qa', kind: 'background', state: 'blocked', status: 'idle', pid: 401, startedAt: 1, sessionId: 'sid-q8' }]);
   out = ps(['rotate', 'AB-qa', 'none'], low);
-  assert.ok(refused(out) && !/세션을 교체했습니다/.test(out), `rotate: 이전 세션을 멈추기 전에 거부\n${out}`);
+  assert.ok(refused(out) && !/세션을 교체했습니다/.test(out) && !/다시 봅니다/.test(out), `rotate: 이전 세션을 멈추기 전에 거부\n${out}`);
+  // N4: memory.waitSec 동안 다시 본다(시험은 1초)
+  out = ps(['rotate', 'AB-qa', 'none'], { ...low, WY_OPS_MEM_WAIT_SEC: '1', WY_OPS_MEM_POLL_SEC: '1' });
+  assert.ok(refused(out) && /1초 뒤 다시 봅니다\(최대 1초\)/.test(out) && /\(1초 기다림\)/.test(out), `기다린 뒤 거부\n${out}`);
   out = ps(['adopt', 'AB-qa', 'sid-x'], low);
   assert.ok(refused(out), `adopt\n${out}`);
   out = ps(['start-pm'], low);
@@ -268,6 +282,33 @@ else console.log(a[0].toUpperCase() + ' ' + (a[1] || ''));
     // 부르는 프로그램을 못 찾는 .cmd(위의 가짜)는 그대로 부르되 바뀔 수 있다고 경고
     out = ps(['start', 'AB-qa', multi], { USERPROFILE: h3 });
     assert.ok(/BG --bg --resume sid-q6/.test(out) && /찾지 못해 \.cmd로 부릅니다/.test(out), `.cmd 그대로면 경고\n${out}`);
+
+    // N5: 멈춘 세션 컨텍스트가 세션 교체 기준 이상이면 이어 띄우지 않고 rotate. 그 세션이 마지막으로 일한 뒤 저장한 인수인계만 쓴다
+    const big = path.join(tdir, 'sid-big.jsonl');
+    fs.writeFileSync(big, '{"type":"assistant","message":{"usage":{"input_tokens":5,"cache_read_input_tokens":150000}}}\n');
+    fs.utimesSync(big, new Date(2026, 9, 20), new Date(2026, 9, 20));
+    const sd3 = path.join(h3, '.claude', 'session-data');
+    fs.mkdirSync(sd3, { recursive: true });
+    const oldH = path.join(sd3, '2026-10-19-AB-qa-session.tmp');
+    fs.writeFileSync(oldH, 'x');
+    fs.utimesSync(oldH, new Date(2026, 9, 19), new Date(2026, 9, 19));
+    const bigS = [{ id: 'qb', name: 'AB-qa', kind: 'background', state: 'done', startedAt: 1, sessionId: 'sid-big' }];
+    write(bigS);
+    out = ps(['start', 'AB-qa', "'일'"], { USERPROFILE: h3, PATH: bin2 + path.delimiter + process.env.PATH });
+    let ba = (/BGJSON (.*)/.exec(out) || [])[1];
+    assert.ok(/150k 토큰/.test(out) && /새 세션으로 교체합니다/.test(out) && /세션을 교체했습니다/.test(out) && /'시작' 회신을 받은 뒤/.test(out), `기준 이상이면 rotate\n${out}`);
+    assert.ok(ba && JSON.parse(ba).includes('--agent') && !/wy-resume-session/.test(ba) && !/--resume/.test(ba), `옛 인수인계는 쓰지 않음(none)\n${out}`);
+    const newH = path.join(sd3, '2026-10-21-AB-qa-session.tmp');
+    // 인수인계 저장 뒤에도 회신·SendMessage가 대화 기록에 붙는다(마지막 기록이 더 새로움): 기록 파일이 생긴 뒤 저장했으면 쓴다
+    fs.writeFileSync(newH, 'x');
+    fs.utimesSync(big, new Date(Date.now() + 60000), new Date(Date.now() + 60000));
+    write(bigS);
+    out = ps(['start', 'AB-qa'], { USERPROFILE: h3, PATH: bin2 + path.delimiter + process.env.PATH });
+    assert.ok(out.includes('/wy-resume-session ' + newH.replace(/\\/g, '/')), `그 뒤 저장한 인수인계로 rotate\n${out}`);
+    write(bigS);
+    out = ps(['start', 'AB-qa', "'일'", '-Force'], { USERPROFILE: h3, PATH: bin2 + path.delimiter + process.env.PATH });
+    assert.ok(/"--resume","sid-big"/.test(out) && !/교체합니다/.test(out), `-Force면 이어 띄움\n${out}`);
+    fs.rmSync(sd3, { recursive: true });
 
     // 권한 모드(2026-12-15): --bg는 settings의 defaultMode를 따르지 않으므로 settings.local.json → settings.json의 permissions.defaultMode를 --permission-mode로 넘긴다
     const env2 = { USERPROFILE: h3, PATH: bin2 + path.delimiter + process.env.PATH };

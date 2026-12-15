@@ -180,6 +180,15 @@ try {
   out = ps(['wt-clean', 'AB-dev']);
   assert.ok(/폴더만 남음/.test(out) && fs.existsSync(wt('AB-dev')), `wt-clean도 흔적 폴더는 안 지움\n${out}`);
   rmTree(wt('AB-dev'));
+  // N11: 빈 폴더만 남았으면 지우고 새로 만든다
+  fs.mkdirSync(wt('AB-dev'), { recursive: true });
+  out = ps(['start', 'AB-dev']);
+  assert.ok(/BG --bg --agent AB-dev/.test(out) && fs.existsSync(path.join(wt('AB-dev'), '.git')), `빈 흔적 폴더는 자동 정리\n${out}`);
+  // N11: 폴더를 지웠는데 git 목록에 남은 항목은 prune으로 정리하고 다시 만든다
+  rmTree(wt('AB-dev'));
+  out = ps(['start', 'AB-dev']);
+  assert.ok(/BG --bg --agent AB-dev/.test(out) && fs.existsSync(path.join(wt('AB-dev'), '.git')), `목록에만 남은 worktree는 prune 뒤 다시\n${out}`);
+  git(repo, 'worktree', 'remove', '--force', wt('AB-dev'));
 
   // 8. wt-clean: 실행 중·더러움·병합 안 된 커밋이면 멈춤, 깨끗하면 지우고 가지는 남김
   out = ps(['start', 'AB-dev']);
