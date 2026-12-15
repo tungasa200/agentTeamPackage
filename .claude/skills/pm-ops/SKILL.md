@@ -149,5 +149,5 @@ pm이 정한다. 사용자에게 묻지 않는다(D-49).
 - 스크립트와 안내 명령은 `claude.cmd`로 부른다(기본 실행 정책에서 claude.ps1이 막힘).
 
 ### 7. 단계 마무리
-- 배포 관문(S1 이후 매 배포): 전체 시험 → doctor 두 저장소 → OPS-review 문서 대조 → 배포 승인 카드 → `install.ps1 deploy` → `install.ps1 gen` → `install.ps1 setup`(이 순서 고정, E4. erp는 전환 전까지 gen·setup 안 함, D-50) → 진행현황 갱신. 절차서 원본은 OPS-review 보고(2026-10-13).
+- 배포 관문(매 배포, 사용자 카드 없음 D-49): 제품 파일 커밋·OPS-review 문서 대조 → `install.ps1 gate --also <erp 폴더>` 한 번(메모리 → HEAD 사본 전체 시험 → 직전 설치본 기록 → deploy → gen → setup --yes → doctor 두 저장소. 실패하면 직전 설치본으로 rollback하고 gen·setup은 다시 돌리지 않는다, E9. gen·setup은 이 저장소에만 하고 erp는 doctor만, D-50) → 결과 JSON(`~/.claude/wy-ops-reports/gate-*.json`)을 아침 보고에 옮기고 진행현황 갱신. 결과가 `rolled-back`이면 바뀐 생성물 revert를 OPS-commit에 요청하고, `deferred`(메모리 부족)면 나중에 다시 돌린다.
 - deploy·rollback·setup·gen은 세션이 직접 실행하는 단계(H7, A2)가 오기 전까지 사용자가 터미널에서 실행하는 할 일 카드(명령 순서를 steps에)로 올리고, 세션은 결과를 읽기만으로 확인한다.
