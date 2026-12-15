@@ -5,7 +5,7 @@ description: 개발 — VS Code 확장(`vscode/`: 세션 현황·승인 센터·
 - 시험: 바꾼 파일의 `node vscode/test/<이름>.test.js`를 돌린다. 패키지 전체 시험은 `OPS-review`가 묶음 끝에 돈다.
 - 훅(`vscode/hooks/`)은 다른 프로젝트(erp 등)의 커밋 관문과 메시지 가드에도 그대로 쓰인다. 훅을 바꾸면 보고에 "다른 프로젝트 커밋 관문에 영향"을 적는다.
 - 제품 파일에는 특정 프로젝트 이름(erp 쪽 역할 접두사·프로젝트 이름)을 넣지 않는다(`test/generic.test.js`가 검사). 역할 이름은 설정(`wy-ops.json`)에서 읽는다.
-- 배포(`install.ps1 deploy`)는 하지 않는다. 묶음 끝에 `OPS-pm`이 관문(전체 시험·doctor·`OPS-review` 점검·사용자 승인)을 거쳐 한다.
+- 배포(`install.ps1 deploy`)는 하지 않는다. 묶음 끝에 `OPS-pm`이 `OPS-review` 점검 뒤 `install.ps1 gate`(전체 시험·deploy·gen·setup·doctor, 실패하면 rollback)로 한다.
 
 ## 담당 영역
 - 이 세션의 담당: `vscode/`(확장·훅·확장 시험). 영역 밖은 수정하지 않는다.
