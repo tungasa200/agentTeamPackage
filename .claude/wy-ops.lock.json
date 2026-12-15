@@ -14,7 +14,7 @@
     ".claude/agents/OPS-dev2.md": "e18992c53373c409a2cceffc9e184987cee70440f132c0378f0329a18d42f5c1",
     ".claude/agents/OPS-review.md": "ff4137a32a27c5c8ca2c351f44c16ac16a4255fc0cb0c93250f6b8cb67471370",
     ".claude/skills/pm-ops/SKILL.md": "4facb5de7c0c1c151ac19a6abdfbf9abcc7301a273ee572886220033a14aaf65",
-    ".claude/skills/pm-ops/scripts/session.ps1": "9c9f604d738c3f6e952b87eb6c0ba0615b4d1e3ea9739a70d82a7b1cb1f25528",
+    ".claude/skills/pm-ops/scripts/session.ps1": "63b0a9832b41886c9b7a3755005d9167e3674385ae2d1ef543c014e12abbc23a",
     ".claude/skills/wy-resume-session/SKILL.md": "4220f8416a65c29f137e688cf7bc052a7f64c6d14ac9adaa7aa5a86fddf7dee0",
     ".claude/skills/wy-save-session/SKILL.md": "fc42063fb2fcfdc521c9e30cf624cb151b11f6dcb66f6cbbebf9356b0c295d5c",
     ".claude/agents/OPS-pm.md": "28c838d9e750c005b7887e39fadc1275992bce0d60c6feb7614ad133adedb44d"

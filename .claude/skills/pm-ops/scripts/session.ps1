@@ -254,9 +254,18 @@ function Assert-Memory {
     throw "여유 메모리 $($free)MB가 기준 $($BlockFreeMB)MB(memory.blockFreeMB)보다 적어 세션을 띄우지 않았습니다. 쓰지 않는 세션·프로그램을 멈춘 뒤 다시 하세요. 그래도 띄우려면 -Force(세션 교체 기준·실행 중인 pm 확인도 함께 넘김)."
   }
 }
+# 권한 모드: claude --bg는 프로젝트 settings의 permissions.defaultMode를 따르지 않고 manual로 뜬다(2026-12-15 실측).
+# 모드가 다른 세션끼리는 SendMessage가 보류돼 전달되지 않으므로, 프로젝트가 정한 모드(settings.local.json → settings.json)를 --permission-mode로 넘긴다. 없으면 넘기지 않는다
+$PermMode = $null
+foreach ($f in 'settings.local.json', 'settings.json') {
+  $m = (Read-OpsJson "$Repo\.claude\$f").permissions.defaultMode
+  if ($m) { $PermMode = [string]$m; break }
+}
+$PermArg = if ($PermMode) { " --permission-mode $PermMode" } else { '' }
 # claude가 0이 아닌 코드로 끝나면 throw(성공 문구를 내지 않게). $dir: 세션 작업 폴더(기본 저장소)
 function Start-Bg([string[]]$argv, $dir = $Repo) {
   Test-Daemon
+  if ($PermMode) { $argv = @($argv[0], '--permission-mode', $PermMode) + @($argv | Select-Object -Skip 1) }
   $ClaudeBg = @(Get-ClaudeBg)
   if ($ClaudeBg[0] -like '*.cmd' -and ($argv -join ' ') -match '[\r\n%^]') { Write-Warning "$ClaudeName 이 부르는 프로그램을 찾지 못해 .cmd로 부릅니다. 지시문의 줄바꿈 뒤·%·^가 바뀔 수 있습니다." }
   $pre = @($ClaudeBg | Select-Object -Skip 1)
@@ -350,7 +359,7 @@ switch ($Cmd) {
     $h = if ($Prompt -and $Prompt -ne 'none') { $Prompt } else { $null }
     try { Start-New $Role $h $dir }
     catch {
-      $back = if ($s) { " 이전 $Role 세션은 이미 멈추고 목록에서 지웠습니다(대화 기록은 남음). 이어 띄우기: $ClaudeName --bg --resume $($s.sessionId) --name $Role '<지시>'" } else { '' }
+      $back = if ($s) { " 이전 $Role 세션은 이미 멈추고 목록에서 지웠습니다(대화 기록은 남음). 이어 띄우기: $ClaudeName --bg$PermArg --resume $($s.sessionId) --name $Role '<지시>'" } else { '' }
       throw "$($_.Exception.Message) 새 세션을 띄우지 못했습니다.$back"
     }
     "세션을 교체했습니다. 새 세션이 '시작' 또는 인계 확인을 보내면 '멈춰 있는 동안 끝난 일'을 SendMessage로 알려 주세요."
