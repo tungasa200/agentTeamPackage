@@ -9,14 +9,14 @@
     ".claude/ops/roles/OPS-review.md": "55119e58b027a21d9773a4b4b8d3b378d110f0445eb025524b1d0f3b6b403be8",
     ".claude/ops/pm-ops.project.md": "e46bef4d5fd043d5792b2c29de427cd10959a303bb355d1744a68f1c1d05ab34",
     ".claude/ops/CLAUDE.part.md": "103d45906b2f9573faf9c3a88c13848413ccd93522d498118ee6d06baefe14c0",
-    ".claude/agents/OPS-commit.md": "36e3caab81eaa29d93dbad839ad15a070facbd34c7f646ba69fa5213c3f57c97",
-    ".claude/agents/OPS-dev1.md": "b03de3d51e0e816d7885b605332a6027000bd8b133b56fdaecd173f5fca5faf9",
-    ".claude/agents/OPS-dev2.md": "f785ab071c1452a7358ab9e25f098802c90e652405c649150441cc54f7b17b14",
-    ".claude/agents/OPS-review.md": "744cf298fc7436360a0ac3af2c29dfab922df943bf9968f05cdc99a63c707ea4",
-    ".claude/skills/pm-ops/SKILL.md": "b8aa23d81a1cafda71075869e3ab5c0615a2d9aa72027667dc3d44d67b9dd00e",
-    ".claude/skills/pm-ops/scripts/session.ps1": "3dd74d460ce9815d6f089c5eb4288a6f49a50c52aa48d51a2750ec9cf00b6d15",
+    ".claude/agents/OPS-commit.md": "5e58cf5fbf3e7e261576e1e1de75d49de8829f0efb613eb3f040ec14d93f8f8c",
+    ".claude/agents/OPS-dev1.md": "59189f7962631f20ea5809febab8ad182b6a6886878d4123c5a051a8b1c1c304",
+    ".claude/agents/OPS-dev2.md": "e18992c53373c409a2cceffc9e184987cee70440f132c0378f0329a18d42f5c1",
+    ".claude/agents/OPS-review.md": "ff4137a32a27c5c8ca2c351f44c16ac16a4255fc0cb0c93250f6b8cb67471370",
+    ".claude/skills/pm-ops/SKILL.md": "4facb5de7c0c1c151ac19a6abdfbf9abcc7301a273ee572886220033a14aaf65",
+    ".claude/skills/pm-ops/scripts/session.ps1": "9c9f604d738c3f6e952b87eb6c0ba0615b4d1e3ea9739a70d82a7b1cb1f25528",
     ".claude/skills/wy-resume-session/SKILL.md": "4220f8416a65c29f137e688cf7bc052a7f64c6d14ac9adaa7aa5a86fddf7dee0",
     ".claude/skills/wy-save-session/SKILL.md": "fc42063fb2fcfdc521c9e30cf624cb151b11f6dcb66f6cbbebf9356b0c295d5c",
-    ".claude/agents/OPS-pm.md": "41d4182babbeb211fc1aa8ef6fddd783ebaaa4dc9e0bc17fefa5a3cbbf55e225"
+    ".claude/agents/OPS-pm.md": "28c838d9e750c005b7887e39fadc1275992bce0d60c6feb7614ad133adedb44d"
   }
 }
