@@ -190,7 +190,7 @@ function readRequest(file, id) {
       relatedSessions: sessions(r.relatedSessions),
       createdAt: r.createdAt || null,
       title: text(r.title, 300),
-      detail: text(r.detail, 8000), // 아침 푸시 카드는 밤사이 결정·손 필요·실패 목록을 여기 담는다(D-49)
+      detail: text(r.detail, 8000), // 태스크 푸시 카드는 그 태스크의 결정·손 필요·실패 목록을 여기 담는다(D-49·D-52)
       what: text(r.what),
       why: text(r.why),
       onClick: text(r.onClick, 500),

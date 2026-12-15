@@ -66,7 +66,7 @@ VS Code 사이드바에서 메모리, 프로세스 그룹별 사용량, Claude �
 원격 창(Remote-SSH, `vscode.env.remoteName`이 있음)에서는 확장이 호스트에서 돌아 여기서 소리를 내면 호스트 스피커로 나간다. 그래서 원격 창은 명령 `wyOps.playLocalSound`를 부르고, 접속 PC의 작은 확장 `wy-ops.wy-ops-local`(`local-ext/`, `extensionKind: ["ui"]`, `install.ps1 connect`가 설치)이 접속 PC에서 소리를 낸다(0.8.4). VS Code가 원격·로컬 확장 호스트 사이로 명령을 넘겨준다. 그 확장이 없으면 소리 없이 VS Code 알림(카드 제목과 `승인 센터 열기` 버튼)만 뜬다. 설정 `wyOps.approvals.alert`: `auto`(기본, 로컬 창 소리·원격 창 소리+알림) · `sound` · `notification` · `both`.
 원격 창에서 이 확장이 보이려면 껍데기 확장이 호스트의 `~/.vscode-server/extensions`에도 있어야 한다(`extensionKind: ["workspace"]`). `install.ps1 setup`·`deploy`·`update`는 `~/.vscode-server`가 있는 PC면 그쪽에도 설치하고, `install.ps1 host`는 첫 접속 전에 폴더를 만들어 설치해 둔다. 원격은 선택 기능이라 `host`·`connect`를 실행하지 않은 PC는 `~/.vscode-server`가 없으면 로컬에만 설치된다(MANUAL 3-5).
 
-- **아침 푸시 카드**(D-49): 승인 가드를 쓰지 않는 프로젝트에서 사람이 받는 git 카드는 거의 이것 한 장이다. 보통 푸시 카드(`kind: "push"`)와 형식이 같다: `commits`에 밤사이 커밋 목록(최대 200개, 푸시 카드는 목록이 처음부터 펼쳐짐), `detail`에 '밤사이 결정 / 실패 / 손 필요(돈·외부 서비스 변경·영구 삭제처럼 AI가 미룬 일)'를 줄바꿈으로 나눠 담는다(최대 8000자, 줄바꿈 그대로 보임). 새 카드 종류가 아니다.
+- **태스크 푸시 카드**(D-49·D-52): 승인 가드를 쓰지 않는 프로젝트에서 사람이 받는 git 카드는 거의 이것이다. 태스크 하나가 끝나 최종 커밋되면 시간과 상관없이 한 장 올라온다. 보통 푸시 카드(`kind: "push"`)와 형식이 같다: `commits`에 그 태스크의 커밋 목록(최대 200개, 푸시 카드는 목록이 처음부터 펼쳐짐), `detail`에 '결정 / 실패 / 손 필요(돈·외부 서비스 변경·영구 삭제처럼 AI가 미룬 일)'를 줄바꿈으로 나눠 담는다(최대 8000자, 줄바꿈 그대로 보임). 새 카드 종류가 아니다.
 - **git 명령 카드**: 커밋·푸시(파랑)와 PM 결정(노랑: 병합·`gh pr merge`, 브랜치 생성·삭제, reset, 강제 푸시, rebase, 태그 삭제). 제목 바로 아래 큰 글씨 한 줄이 무엇이 바뀌고 어떻게 되돌리는지다(요청의 `effect`, 없으면 자동 문구). 매번 [승인] 또는 [거부]를 누른다. 자동 승인은 없다. 거부할 때는 사유를 적어야 한다. 승인 가드를 쓰는 프로젝트는 전환 전까지 커밋·병합마다 이 카드를 거친다.
 - **결정 요청 카드**(보라): 질문 1~4개, 질문마다 선택지 2~4개(추천 표시), 하나만 또는 여러 개 고르기, '기타' 직접 입력, 메모. 모든 질문에 답해야 [응답 전송]이 된다.
 - **권한 요청 카드**: 백그라운드 세션(`claude agents`의 kind=background)이 도구 실행 권한 요청에 대한 응답을 기다릴 때 훅이 올린다. 대화형 세션이나 종류를 알 수 없는 세션은 카드 없이 평소 터미널 권한 요청 창으로 간다. [허용]은 그 한 번만, [거부]는 사유가 세션에 전달된다. 15분 안에 결정이 없으면 거부로 닫힌다.
@@ -265,7 +265,7 @@ git 명령 요청(`kind`: `commit` `push` `force-push` `branch` `delete-branch` 
 
 ### 세션별 사용 규칙(초안)
 
-- **커밋 역할**(`wy-ops.json`의 `commitRole`): 가드를 쓰지 않는 프로젝트(D-49)는 작업마다 커밋·병합하고, 푸시만 아침 푸시 카드로 받는다. 가드를 쓰는 프로젝트는 잠금 대상 git 명령마다 git 요청 파일을 쓰고 결정을 받은 뒤, approved면 `command`를 그대로 실행한다. rejected면 실행하지 않고 `reason`을 요청 세션과 pm 역할에 전한다. 승인은 결정 후 60분 안에 한 번만 쓸 수 있다. PM 결정 종류는 요청 전에 pm 역할에 알린다. 반드시 `--agent <커밋 역할>`로 실행한 세션이어야 한다(가드 훅이 agent_type을 본다).
+- **커밋 역할**(`wy-ops.json`의 `commitRole`): 가드를 쓰지 않는 프로젝트(D-49)는 작업마다 커밋·병합하고, 푸시만 태스크마다 푸시 카드로 받는다. 가드를 쓰는 프로젝트는 잠금 대상 git 명령마다 git 요청 파일을 쓰고 결정을 받은 뒤, approved면 `command`를 그대로 실행한다. rejected면 실행하지 않고 `reason`을 요청 세션과 pm 역할에 전한다. 승인은 결정 후 60분 안에 한 번만 쓸 수 있다. PM 결정 종류는 요청 전에 pm 역할에 알린다. 반드시 `--agent <커밋 역할>`로 실행한 세션이어야 한다(가드 훅이 agent_type을 본다).
 - **pm 역할**(`pmRole`): 사용자에게 물을 결정은 choice 요청으로 올리고 `decisions.log`를 감시한다. 결정이 오면 `session`·`relatedSessions`에 전하고, 확정된 결정은 결정기록 문서(`wy-ops.json`의 `docs`) 담당 역할이 기록하게 한다.
 - **다른 역할 세션**: git 명령 요청은 쓰지 않는다(커밋 역할에 커밋을 요청한다). 사용자 판단이 필요한 결정은 pm 역할에 `[결정 요청]`으로 보내고, pm 역할이 choice 요청으로 올린다.
 - **모든 세션**: `decisions/`·`decisions.log`·`used/`·설치 폴더에 쓰지 않는다. 결정 파일은 Read 도구나 읽기 명령으로 본다. 확장을 고칠 때 가드 훅이 막는 셸 명령(보호 경로가 들어간 node·sed 스크립트 등)은 쓰지 말고 Edit 도구로 고친다.
@@ -274,7 +274,7 @@ git 명령 요청(`kind`: `commit` `push` `force-push` `branch` `delete-branch` 
 
 `hooks/wy-approval-guard.js`는 Bash·PowerShell 도구의 PreToolUse 훅이다.
 
-D-49부터 이 도구 저장소는 가드를 등록하지 않는다. 커밋·병합은 커밋 역할이 작업마다 카드 없이 하고, 푸시는 아침 푸시 카드를 승인받은 뒤에만 한다(역할 규칙). 가드를 이미 등록해 쓰는 프로젝트는 전환할 때까지 아래 방식 그대로다. 그런 프로젝트들이 설치본의 이 파일을 직접 부르므로, 전환이 끝날 때까지 파일은 지우지 않는다. 가드가 없는 프로젝트에서는 승인 파일·설정 파일 보호가 settings의 Edit deny뿐이고, 셸로 쓰는 것은 역할 규칙으로만 막는다.
+D-49부터 이 도구 저장소는 가드를 등록하지 않는다. 커밋·병합은 커밋 역할이 작업마다 카드 없이 하고, 푸시는 태스크가 끝날 때 올리는 푸시 카드를 승인받은 뒤에만 한다(역할 규칙, D-52). 가드를 이미 등록해 쓰는 프로젝트는 전환할 때까지 아래 방식 그대로다. 그런 프로젝트들이 설치본의 이 파일을 직접 부르므로, 전환이 끝날 때까지 파일은 지우지 않는다. 가드가 없는 프로젝트에서는 승인 파일·설정 파일 보호가 settings의 Edit deny뿐이고, 셸로 쓰는 것은 역할 규칙으로만 막는다.
 
 - 잠금 대상 git 명령(commit, push, 강제 푸시, 브랜치 생성·삭제, merge·`gh pr merge`, reset, rebase, 태그 삭제)은 `--agent <커밋 역할>`로 실행한 세션만 실행할 수 있다. agent_type이 없는 세션도 거부한다. 조회 명령(status, log, diff 등)은 누구나 쓴다.
 - 같은 일을 하는 다른 하위 명령도 그 종류로 잠근다: pull → merge 또는 rebase(`--rebase`/`--no-rebase`는 마지막 것, 없으면 `-c pull.rebase`), cherry-pick·revert·am·commit-tree·quiltimport·subtree add/merge/pull(split은 `--rejoin`·`-b`일 때) → commit, update-ref·symbolic-ref 쓰기·fetch의 `a:b` 대상(`--stdin`·`--refmap` 포함)·fast-import → branch(`-d`는 브랜치 삭제), send-pack·http-push·subtree push → push, filter-branch·history·replay → rebase, worktree add/remove/prune/move/unlock/repair → worktree(add `-b`·`-B`·`--orphan`은 branch). worktree list·lock은 통과.
