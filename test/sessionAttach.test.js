@@ -268,6 +268,44 @@ else console.log(a[0].toUpperCase() + ' ' + (a[1] || ''));
     // 부르는 프로그램을 못 찾는 .cmd(위의 가짜)는 그대로 부르되 바뀔 수 있다고 경고
     out = ps(['start', 'AB-qa', multi], { USERPROFILE: h3 });
     assert.ok(/BG --bg --resume sid-q6/.test(out) && /찾지 못해 \.cmd로 부릅니다/.test(out), `.cmd 그대로면 경고\n${out}`);
+
+    // 권한 모드(2026-12-15): --bg는 settings의 defaultMode를 따르지 않으므로 settings.local.json → settings.json의 permissions.defaultMode를 --permission-mode로 넘긴다
+    const env2 = { USERPROFILE: h3, PATH: bin2 + path.delimiter + process.env.PATH };
+    const bgArgs = (o) => { const m = /BGJSON (.*)/.exec(o); return m ? JSON.parse(m[1]) : null; };
+    const setJson = path.join(repoDir, '.claude', 'settings.json');
+    const setLocal = path.join(repoDir, '.claude', 'settings.local.json');
+    fs.writeFileSync(setJson, JSON.stringify({ permissions: { defaultMode: 'bypassPermissions', allow: [] } }));
+    write([]);
+    out = ps(['start-pm'], env2);
+    assert.deepStrictEqual(bgArgs(out).slice(0, 5), ['--bg', '--permission-mode', 'bypassPermissions', '--agent', 'AB-pm'], `start-pm에 모드\n${out}`);
+    out = ps(['rotate', 'AB-qa', 'none'], env2);
+    assert.deepStrictEqual(bgArgs(out).slice(0, 5), ['--bg', '--permission-mode', 'bypassPermissions', '--agent', 'AB-qa'], `rotate(새 세션)에 모드\n${out}`);
+    out = ps(['adopt', 'AB-qa', 'sid-x'], env2);
+    assert.deepStrictEqual(bgArgs(out).slice(0, 4), ['--bg', '--permission-mode', 'bypassPermissions', '--resume'], `adopt에 모드\n${out}`);
+    // 여러 줄 지시(공백 없는 줄 포함)도 이어 띄우기에서 줄바꿈 뒤가 잘리지 않음
+    write([{ id: 'q6', name: 'AB-qa', kind: 'background', state: 'done', startedAt: 1, sessionId: 'sid-q6' }]);
+    out = ps(['start', 'AB-qa', '"첫줄`n둘째`n셋째 줄"'], env2);
+    let a = bgArgs(out);
+    assert.ok(a && a[1] === '--permission-mode' && a[a.length - 1] === '첫줄\n둘째\n셋째 줄', `start(이어 띄우기)에 모드, 여러 줄 지시 그대로\n${out}`);
+    // settings.local.json이 앞선다
+    fs.writeFileSync(setLocal, JSON.stringify({ permissions: { defaultMode: 'acceptEdits' } }));
+    out = ps(['start', 'AB-qa', "'일'"], env2);
+    a = bgArgs(out);
+    assert.ok(a && a[2] === 'acceptEdits', `settings.local.json 우선\n${out}`);
+    // local에 모드가 없으면 settings.json
+    fs.writeFileSync(setLocal, JSON.stringify({ permissions: { allow: [] } }));
+    out = ps(['start', 'AB-qa', "'일'"], env2);
+    assert.ok(bgArgs(out)[2] === 'bypassPermissions', `local에 없으면 settings.json\n${out}`);
+    // rotate 실패 안내의 이어 띄우기 명령에도 모드
+    write([{ id: 'q5', name: 'AB-qa', kind: 'background', state: 'blocked', status: 'idle', pid: 301, startedAt: 1, sessionId: 'sid-q5' }]);
+    out = ps(['rotate', 'AB-qa', 'none'], fail);
+    assert.ok(out.includes('claude.cmd --bg --permission-mode bypassPermissions --resume sid-q5'), `rotate 실패 안내에 모드\n${out}`);
+    // 둘 다 모드가 없으면 넘기지 않음(다른 프로젝트는 그대로)
+    fs.writeFileSync(setJson, JSON.stringify({ permissions: { allow: [] } }));
+    write([]);
+    out = ps(['start-pm'], env2);
+    assert.ok(bgArgs(out) && !bgArgs(out).includes('--permission-mode'), `모드 없으면 안 넘김\n${out}`);
+    fs.rmSync(setJson); fs.rmSync(setLocal);
   }
 
   // MP-02: 인수인계 파일 찾기는 **Worktree:** 머리말이 이 저장소(또는 그 아래 worktree)인 것만. 머리말 없는 옛 파일은 받음
