@@ -60,7 +60,7 @@ try {
         if (opt.deployFail) return { status: 1, stdout: '', stderr: '배포 실패: x' };
         version('0.2.0-new0002', opt.wrongCommit ? 'zzz9999' : 'new0002', '2026-12-15T00:00:00Z');
         deploy.point(dir, '0.2.0-new0002');
-        return ok;
+        return opt.localSkip ? { ...ok, stdout: '설치본: x\n확장: 로컬 설치 건너뜀: PATH의 code가 원격 창의 remote-cli입니다. 안내\n' } : ok;
       }
       if (sub === 'rollback') {
         deploy.point(dir, rest[0]);
@@ -68,6 +68,7 @@ try {
       }
       if (sub === 'gen' && opt.genFail) return { status: 1, stdout: 'gen-skill.js 실패', stderr: '' };
       if (sub === 'setup' && opt.setupFail) return { status: 1, stdout: '', stderr: '설정 실패' };
+      if (sub === 'setup' && opt.localSkip) return { ...ok, stdout: '확장: 로컬 설치 건너뜀: PATH의 code가 원격 창의 remote-cli입니다. 안내\n' };
       return ok;
     };
     return { calls, exec };
@@ -102,6 +103,13 @@ try {
   ({ r } = gate({ badBefore: true, fails: { 'other:after': ['옛 가드'] } }));
   assert.strictEqual(r.result, 'deployed-unchecked', JSON.stringify(r.steps));
   assert.ok(r.notes.some((n) => /배포 전 doctor를 읽지 못해 .*옛 가드/.test(n)), r.notes.join('\n'));
+
+  // deploy·setup이 로컬 확장 설치를 건너뛰었으면(KI-10) notes에 그 줄을 한 번만, 결과는 그대로 deployed
+  ({ r } = gate({ localSkip: true }));
+  assert.strictEqual(r.result, 'deployed');
+  assert.deepStrictEqual(r.notes, ['확장: 로컬 설치 건너뜀: PATH의 code가 원격 창의 remote-cli입니다. 안내'], r.notes.join('\n'));
+  ({ r } = gate({}));
+  assert.deepStrictEqual(r.notes, [], '건너뛰지 않았으면 notes 없음');
 
   // 메모리 부족: 아무것도 하지 않고 미룸
   ({ r, calls } = gate({}, { free: () => 300 }));

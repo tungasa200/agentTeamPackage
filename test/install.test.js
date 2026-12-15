@@ -78,6 +78,15 @@ try {
     o = cli('rollback', '--extensions-dir', extDir);
     assert.ok(o.stdout.includes('0.1.0-aaa → 0.2.0-bbb') && o.stdout.includes('최신입니다'), `두 번째는 최신으로, 해시가 같으면 건너뜀: ${o.stdout}`);
     assert.ok(!fs.existsSync(called), '해시가 같으면 code를 부르지 않음');
+    // KI-10: PATH 맨 앞 code가 VS Code 서버의 remote-cli면 해시가 달라도 로컬 설치를 건너뛰고 안내(code를 부르지 않음)
+    const remoteBin = path.join(root, 'srv', 'bin', 'remote-cli');
+    fs.mkdirSync(remoteBin, { recursive: true });
+    fs.writeFileSync(path.join(remoteBin, 'code.cmd'), `@echo off\r\necho %*>>"${called}"\r\nexit /b 0\r\n`);
+    o = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '..', 'lib', 'install.js'), 'rollback', '--extensions-dir', extDir], { env: { ...env, PATH: `${remoteBin};${env.PATH}` }, encoding: 'utf8' });
+    assert.strictEqual(o.status, 0, o.stdout + o.stderr);
+    assert.ok(o.stdout.includes('0.2.0-bbb → 0.1.0-aaa'), o.stdout);
+    assert.ok(o.stdout.includes('확장: 로컬 설치 건너뜀') && o.stdout.includes('install.ps1 setup'), `건너뜀 안내: ${o.stdout}`);
+    assert.ok(!fs.existsSync(called), 'remote-cli code로 로컬 설치를 하지 않음');
   }
   console.log('wy-ops install 검사 통과');
 } finally {
