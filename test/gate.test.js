@@ -41,7 +41,7 @@ try {
       if (/tar(\.exe)?$/.test(cmd)) return ok;
       if (cmd === 'powershell.exe') {
         calls.push(`test@${/wy-gate-new0002-/.test(o.cwd) ? 'copy' : o.cwd}`);
-        return opt.testFail ? { status: 1, stdout: 'x.test.js 실패', stderr: '' } : ok;
+        return opt.testFail ? { status: 1, stdout: 'x.test.js 실패', stderr: '' } : { ...ok, stdout: 'a 검사 통과\nwarning: x\nb: ok\n' };
       }
       assert.strictEqual(cmd, process.execPath);
       const [js, sub, ...rest] = args;
@@ -87,11 +87,15 @@ try {
   assert.strictEqual(r.deployed, '0.2.0-new0002');
   assert.strictEqual(r.commit, 'new0002');
   assert.deepStrictEqual(r.steps.map((s) => s.name), ['메모리', 'HEAD 사본', '전체 시험', '직전 설치본', 'deploy', 'gen', 'setup', 'doctor']);
-  assert.ok(r.installed.some((v) => v.name === '0.1.0-old0001' && v.current), '설치본 목록(rollback --list) 기록');
+  assert.deepStrictEqual(r.installed.map((v) => `${v.name}:${v.current}`), ['0.2.0-new0002:true', '0.1.0-old0001:false'],'설치본 목록은 배포 뒤 상태로');
+  const detail = (n) => r.steps.find((s) => s.name === n).detail;
+  assert.strictEqual(detail('전체 시험'), 'HEAD new0002 사본 · 통과 줄 2개');
+  assert.ok(detail('gen') === `대상 ${repo}` && detail('setup') === `대상 ${repo}`);
   assert.ok(!calls.some((c) => /^(gen|setup):other/.test(c)), '다른 프로젝트는 gen·setup 안 함(D-50)');
   // 배포 전부터 있던 FAIL은 새 FAIL이 아님
   ({ r } = gate({ fails: { 'other:before': ['옛 가드'], 'other:after': ['옛 가드'] } }));
   assert.strictEqual(r.result, 'deployed', '배포 전부터 있던 FAIL은 통과(제목이 바뀌어도 id로)');
+  assert.deepStrictEqual(r.doctor.after[other], [{ id: '옛 가드', message: '옛 가드 (after)' }], 'doctor 기록에 id와 한 줄 메시지');
   // 배포 전 doctor를 못 읽었으면 되돌리지 않고 deployed-unchecked로 올림. 배포 뒤 FAIL이 없으면 그냥 deployed
   ({ r } = gate({ badBefore: true }));
   assert.strictEqual(r.result, 'deployed');
@@ -126,6 +130,7 @@ try {
     assert.strictEqual(r.result, 'rolled-back', tag);
     assert.strictEqual(r.failed, stage, tag);
     assert.strictEqual(deploy.currentTarget(dir), '0.1.0-old0001', tag);
+    assert.ok(r.installed.find((v) => v.current).name === '0.1.0-old0001', `설치본 목록은 rollback 뒤 상태로 ${tag}`);
     const rb = calls.indexOf('rollback:0.1.0-old0001:pkg');
     assert.ok(rb > 0, tag);
     assert.ok(!calls.slice(rb).some((c) => /^(gen|setup|deploy)/.test(c)), `rollback 뒤 gen·setup 없음 ${tag}`);
@@ -133,7 +138,7 @@ try {
     assert.ok(r.notes.some((n) => /gen·setup은 다시 하지 않았습니다\(E9\)/.test(n)), tag);
   }
   ({ r } = gate({ fails: { 'other:after': ['새 문제'] } }));
-  assert.ok(/새 FAIL 1개: .*other: 새 문제/.test(r.steps.find((s) => s.name === 'doctor').detail));
+  assert.ok(/새 FAIL 1개: .*other: 새 문제 — 새 문제 \(after\)/.test(r.steps.find((s) => s.name === 'doctor').detail));
 
   // 첫 배포(직전 없음)나 개발 연결이면 이름으로 되돌릴 수 없음
   rmTree(path.join(tmp, 'tools'));
@@ -153,8 +158,8 @@ try {
   assert.deepStrictEqual(r.steps.filter((s) => s.name.startsWith('전체 시험')).map((s) => s.name), ['전체 시험 (a)', '전체 시험 (b)']);
 
   // doctor 출력 읽기, 결과 JSON 쓰기
-  assert.deepStrictEqual(doctorFails('앞 줄\n[{"id":"x","level":"fail","title":"훅 5종"},{"id":"y","level":"warn","title":"y"}]'), ['x']);
-  assert.deepStrictEqual(doctorFails('[{"level":"fail","title":"옛 doctor"}]'), ['옛 doctor'], 'id 없는 옛 doctor는 제목으로');
+  assert.deepStrictEqual(doctorFails('앞 줄\n[{"id":"x","level":"fail","title":"훅 5종","detail":"빠짐: a\\n둘째 줄"},{"id":"y","level":"warn","title":"y"}]'), [{ id: 'x', message: '훅 5종 — 빠짐: a' }]);
+  assert.deepStrictEqual(doctorFails('[{"level":"fail","title":"옛 doctor"}]'), [{ id: '옛 doctor', message: '옛 doctor' }], 'id 없는 옛 doctor는 제목으로');
   // 실제 실행기: 출력은 파일로 받아 돌려준다(시간 제한 때 손자 프로세스가 파이프를 쥐어도 돌아오게)
   const e = defaultExec(process.execPath, ['-e', "process.stdout.write('가'); process.stderr.write('나'); process.exit(3)"]);
   assert.deepStrictEqual([e.status, e.stdout, e.stderr], [3, '가', '나']);
