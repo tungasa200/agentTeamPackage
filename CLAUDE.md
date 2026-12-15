@@ -42,7 +42,7 @@ wy-ops(agentTeamPackage) 도구 프로젝트. 이 파일은 git으로 공유되�
 - 완료 보고 전에 바뀐 부분에 맞는 검증을 돌리고, 실행한 명령과 결과(통과·실패·못 돌린 이유)를 적는다. 검증 명령(`.claude/wy-ops.json`의 `verify`):
   - 테스트: `Get-ChildItem test,vscode/test -Filter *.test.js | ForEach-Object { node $_.FullName; if ($LASTEXITCODE) { throw $_.Name } }; node gen-agents.test.js`
 - 무거운 작업(빌드, 개발 서버, 전체 테스트, 브라우저 자동화) 전에는 여유 메모리를 확인하고, `.claude/wy-ops.json`의 `memory.blockFreeMB`(지금 500MB) 미만이면 시작하지 말고 `OPS-pm`에 알린다. 끝나면 실행한 서버·브라우저를 바로 끈다.
-- **자율 운영(D-48·D-49, `docs/개편설계-AUTO.md`).** 사람에게 묻지 않고 끝까지 진행한다. 사람 손이 필요해 보이면 다른 길(CLI·API·스크립트·대체 도구)을 먼저 찾고, 그래도 막히면 건너뛰고 기록한 뒤 다른 일을 계속한다. AI가 혼자 정하지 않는 것은 돈이 드는 일·외부 서비스 변경·데이터·파일 영구 삭제뿐이고, 이것도 멈추지 말고 아침 보고 '손 필요'로 미룬다. 세션은 권한 설정(`permissions`·`defaultMode`)을 스스로 고치지 않는다.
+- **자율 운영(D-48·D-49, `docs/개편설계-AUTO.md`).** 사람에게 묻지 않고 끝까지 진행한다. 사람 손이 필요해 보이면 다른 길(CLI·API·스크립트·대체 도구)을 먼저 찾고, 그래도 막히면 건너뛰고 기록한 뒤 다른 일을 계속한다. AI가 혼자 정하지 않는 것은 돈이 드는 일·외부 서비스 변경·데이터·파일 영구 삭제뿐이고, 이것도 멈추지 말고 '손 필요'로 미뤄 태스크 끝 푸시 카드 본문에 올린다(D-52). 세션은 권한 설정(`permissions`·`defaultMode`)을 스스로 고치지 않는다.
 
 ## 커밋
 
