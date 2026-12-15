@@ -22,7 +22,7 @@
 # worktree(WT-01, S4): wy-ops.json의 worktree.enabled가 켜져 있으면 역할 세션(pm·commit 제외, worktree.roles로 고름)은
 #   .claude/worktrees/<역할>(가지 wt/<역할>)에서 돈다. 띄울 때마다 기준 가지로 빨리감기(--ff-only)·settings.local.json·wy-ops.local.json 복사·
 #   worktree.deps의 폴더에 npm ci --prefer-offline(node_modules가 없거나 lock이 더 새로울 때). 이 스크립트가 쓰는 git은 worktree list·add·merge --ff-only·
-#   status·rev-list·show-ref·branch --show-current·worktree remove(wt-clean)뿐이다(고정 목록, 승인 가드 밖)
+#   status·rev-list·show-ref·branch --show-current·worktree remove(wt-clean)뿐이다(고정 목록)
 param([Parameter(Mandatory)][ValidateSet('list','health','start','stop','prep','rotate','adopt','pm-cmd','pin','unpin','attach','start-pm','wt-clean')][string]$Cmd, [string]$Role, [string]$Prompt, [switch]$Force)
 
 # claude.exe가 stderr로 진행 문구를 내면 PowerShell 5.1이 'Stop'에서 오류로 끊어 버려 백그라운드 시작이 실패한다
@@ -223,8 +223,7 @@ function Enter-WorkDir($name) {
   # 병합된 뒤 기준 가지로 맞추기(D-31). 새 커밋을 만들지 않고 작성 중인 파일을 지우지 않는다. 못 하면(병합 전 커밋·같은 파일 수정 중) 그대로 띄운다
   $o = git -C $dir merge --ff-only $base 2>&1 | ForEach-Object { "$_" }
   if ($LASTEXITCODE) { Write-Warning "$name worktree를 기준 가지($base)로 빨리감지 못했습니다(병합 전 커밋이 있거나 같은 파일을 고치는 중일 때가 많음). 그대로 띄웁니다. git: $(($o | Select-Object -First 3) -join ' / ')" }
-  # gitignore 대상이라 worktree에 없다. 훅·승인 가드가 빠지지 않게 띄울 때마다 복사한다(S2: -w 복사는 한 번뿐이라 낡음).
-  # 복사하지 못했거나 복사본에 승인 가드 훅이 없으면 띄우지 않는다(D-32: 가드 없이 도는 worktree를 만들지 않음)
+  # gitignore 대상이라 worktree에 없다. 훅이 빠지지 않게 띄울 때마다 복사한다(S2: -w 복사는 한 번뿐이라 낡음). 복사하지 못하면 띄우지 않는다
   foreach ($f in 'settings.local.json', 'wy-ops.local.json') {
     if (-not (Test-Path "$Repo\.claude\$f")) {
       if ($f -eq 'wy-ops.local.json') { continue }  # PC별 덮어쓰기는 없어도 된다
@@ -233,11 +232,6 @@ function Enter-WorkDir($name) {
     try { Copy-Item "$Repo\.claude\$f" "$dir\.claude\$f" -Force -ErrorAction Stop }
     catch { throw "$name worktree에 $f 를 복사하지 못해 띄우지 않습니다: $($_.Exception.Message)" }
   }
-  # 훅의 command·args에서 찾는다(setup은 command 'node' + args [경로], 예전 형식은 "node 경로" 한 줄).
-  # 빈 결과에 -notmatch를 걸면 빈 배열(거짓)이 되므로 문자열로 바꿔 비교
-  $h = (Read-OpsJson "$dir\.claude\settings.local.json").hooks.PreToolUse.hooks
-  $guard = "$($h.command) $($h.args)"
-  if ($guard -notmatch 'wy-approval-guard') { throw "$name worktree의 .claude/settings.local.json에 승인 가드 훅(PreToolUse wy-approval-guard)이 없어 띄우지 않습니다. 저장소에서 install.ps1 setup으로 훅을 넣은 뒤 다시 띄우세요." }
   # 의존성(D-31): 지정한 폴더만. node_modules가 없거나 package-lock.json이 마지막 설치보다 새로우면 npm ci
   foreach ($d in @($Wt.deps.$name) | Where-Object { $_ }) {
     $p = Join-Path $dir $d
@@ -390,7 +384,7 @@ switch ($Cmd) {
     $bg = @($live | Where-Object { $_.kind -eq 'background' })
     if ($bg.Count -and -not $Force) { "$PmRole 백그라운드 세션이 이미 실행 중입니다($(($bg | ForEach-Object { $_.id }) -join ', ')). 띄우지 않았습니다. pm 세션 교체 중이면 -Force(메모리 관문도 함께 넘김)"; break }
     # 시작 규칙(pm-ops 먼저·인수인계·중복 pm 판단)은 역할 파일에 있다(D-36). 시작 지시는 인수인계 경로만 넘긴다
-    if (-not (Test-Path "$Repo\.claude\settings.local.json")) { Write-Warning "본 저장소 .claude/settings.local.json이 없어 승인 가드 훅 없이 뜹니다. 먼저 install.ps1 setup을 실행하세요." }
+    if (-not (Test-Path "$Repo\.claude\settings.local.json")) { Write-Warning "본 저장소 .claude/settings.local.json이 없어 훅(메시지 가드·결정 깨우기 등) 없이 뜹니다. 먼저 install.ps1 setup을 실행하세요." }
     if (-not (Test-Path "$Repo\.claude\agents\$PmRole.md")) { throw "$PmRole 역할 파일(.claude/agents/$PmRole.md)이 없습니다. install.ps1 gen 먼저 실행하세요." }
     $first = if ($h) { "[$PmRole 시작] 인수인계: $($h -replace '\\','/')" } else { "[$PmRole 시작] 인수인계 없음" }
     # PowerShell 5.1은 큰따옴표를 실행 파일 인자로 제대로 넘기지 못하므로 작은따옴표로 바꾼다

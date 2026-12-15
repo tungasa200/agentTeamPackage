@@ -58,7 +58,7 @@ try {
   assert.deepStrictEqual(first.map((r) => r.file).sort(), want, '생성 파일 목록(pm도 역할 파일, D-36)');
   assert.ok(first.every((r) => r.action === 'create'), '처음엔 모두 create');
   const agent = fs.readFileSync(path.join(project, '.claude', 'agents', 'SB-commit.md'), 'utf8');
-  assert.ok(agent.includes('name: SB-commit') && agent.includes('`SB-pm`에 알린다') && agent.includes('sandbox'), '역할 파일에 이름·pm·프로젝트');
+  assert.ok(agent.includes('name: SB-commit') && agent.includes('`SB-pm`에 알려') && agent.includes('sandbox'), '역할 파일에 이름·pm·프로젝트');
   assert.ok(fs.readFileSync(path.join(project, '.claude', 'skills', 'pm-ops', 'SKILL.md'), 'utf8').includes('## 프로젝트 부록 (sandbox)'), '스킬에 부록');
   const l = lock.readLock(project);
   assert.strictEqual(l.version, '0.6.0');

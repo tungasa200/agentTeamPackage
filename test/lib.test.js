@@ -15,21 +15,22 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wy-lib-'));
 const NEW = 'C:/Users/pc2/.wy-tools/wy-ops/current/vscode/hooks';
 const OLD = 'C:/Users/pc2/.wy-tools/vscode-dashboard/hooks';
 try {
-  // 1. settings: 빈 파일 → deny 11줄 + 훅 7개
+  // 1. settings: 빈 파일 → deny 7줄(승인 파일만, D-49) + 훅 6개(승인 가드 없음)
   {
     const { next, changes } = settings.plan({}, NEW);
-    assert.strictEqual(changes.filter((c) => c.type === 'deny-add').length, 11);
-    assert.strictEqual(changes.filter((c) => c.type === 'hook-add').length, 7);
-    assert.deepStrictEqual(next.hooks.PreToolUse.map((g) => g.matcher), ['Bash|PowerShell', 'SendMessage']);
+    assert.strictEqual(changes.filter((c) => c.type === 'deny-add').length, 7);
+    assert.strictEqual(changes.filter((c) => c.type === 'hook-add').length, 6);
+    assert.deepStrictEqual(next.hooks.PreToolUse.map((g) => g.matcher), ['SendMessage']);
+    assert.ok(!JSON.stringify(next).includes('wy-approval-guard'), '승인 가드 훅 없음');
     assert.strictEqual(next.hooks.PermissionRequest[0].hooks[0].timeout, 960);
     assert.ok(JSON.stringify(next).includes(`${NEW}/wy-session-start.js`));
     // 두 번째는 바꿀 것 없음(여러 번 실행해도 같음)
     assert.strictEqual(settings.plan(next, NEW).changes.length, 0, '다시 하면 바꿀 것 없음');
   }
-  // 2. settings: 지금 이 PC 모양(옛 설치본 경로, allow, 다른 키, 옛 deny) → 경로만 바꾸고 나머지 보존
+  // 2. settings: 지금 이 PC 모양(옛 설치본 경로, allow, 다른 키, 옛 deny, 옛 승인 가드) → 경로를 바꾸고, 없앤 가드 훅·뺀 deny 줄만 지우고 나머지 보존
   {
     const cur = {
-      permissions: { allow: ['WebSearch'], deny: ['Edit(~/.claude/wy-approvals/config.json)', 'Edit(~/.wy-tools/**)'] },
+      permissions: { allow: ['WebSearch'], deny: ['Edit(~/.claude/wy-approvals/config.json)', 'Edit(~/.wy-tools/**)', 'Edit(/.claude/settings.local.json)', 'Bash(rm -rf *)'] },
       hooks: {
         PreToolUse: [
           { matcher: 'Bash|PowerShell', hooks: [{ type: 'command', command: 'node', args: [`${OLD}/wy-approval-guard.js`], timeout: 10 }] },
@@ -43,11 +44,16 @@ try {
     assert.deepStrictEqual(next.permissions.allow, ['WebSearch'], 'allow는 그대로');
     assert.strictEqual(next.model, 'opus', '다른 키 보존');
     assert.ok(next.permissions.deny.includes('Edit(~/.claude/wy-approvals/config.json)'), '옛 deny 줄 보존');
-    assert.strictEqual(next.permissions.deny.filter((d) => d === 'Edit(~/.wy-tools/**)').length, 1, '있는 deny는 다시 넣지 않음');
+    assert.ok(next.permissions.deny.includes('Bash(rm -rf *)'), '사람이 넣은 deny 보존');
+    assert.ok(!next.permissions.deny.includes('Edit(~/.wy-tools/**)') && !next.permissions.deny.includes('Edit(/.claude/settings.local.json)'), '뺀 deny 줄은 지움');
+    assert.deepStrictEqual(changes.filter((c) => c.type === 'deny-remove').map((c) => c.value), ['Edit(~/.wy-tools/**)', 'Edit(/.claude/settings.local.json)']);
+    const removed = changes.filter((c) => c.type === 'hook-remove');
+    assert.ok(removed.length === 1 && removed[0].event === 'PreToolUse' && settings.describe(removed[0]).startsWith('- 훅 PreToolUse(Bash|PowerShell)'), '승인 가드 훅을 지움');
     const updates = changes.filter((c) => c.type === 'hook-update');
-    assert.strictEqual(updates.length, 2, '옛 경로 훅 2개를 새 경로로');
-    assert.strictEqual(next.hooks.PreToolUse.length, 3, '가드는 교체, 남의 훅 유지, 메시지 가드 추가');
-    assert.strictEqual(next.hooks.PreToolUse[1].hooks[0].command, 'node my-own-hook.js', '남의 훅은 건드리지 않음');
+    assert.strictEqual(updates.length, 1, '옛 경로 훅(SessionStart)을 새 경로로');
+    assert.deepStrictEqual(next.hooks.PreToolUse.map((g) => g.matcher), ['Write', 'SendMessage'], '빈 가드 그룹은 지우고, 남의 훅 유지, 메시지 가드 추가');
+    assert.strictEqual(next.hooks.PreToolUse[0].hooks[0].command, 'node my-own-hook.js', '남의 훅은 건드리지 않음');
+    assert.ok(!JSON.stringify(next).includes('wy-approval-guard'), '가드가 남지 않음');
     assert.ok(!JSON.stringify(next).includes('vscode-dashboard/hooks'), '옛 경로가 남지 않음');
     assert.ok(updates.every((c) => settings.describe(c).startsWith('~ 훅')));
   }

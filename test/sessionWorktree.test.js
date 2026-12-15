@@ -119,12 +119,12 @@ try {
   out = ps(['start', 'AB-qa']);
   assert.ok(/빨리감지 못했습니다/.test(out) && cwdOf(out) === wt('AB-qa').toLowerCase(), `갈라지면 경고하고 띄움\n${out}`);
 
-  // 4-1. 승인 가드 훅이 없거나·settings.local.json이 없거나·복사가 실패하면 띄우지 않음(D-32)
+  // 4-1. 승인 가드 훅이 없어도 띄운다(D-49: 가드 제거). settings.local.json이 없거나 복사가 실패하면 띄우지 않음
   const localFile = path.join(repo, '.claude', 'settings.local.json');
   const dst = path.join(wt('AB-qa'), '.claude', 'settings.local.json');
   fs.writeFileSync(localFile, JSON.stringify({ v: 3, hooks: { Stop: [] } }));
   out = ps(['start', 'AB-qa']);
-  assert.ok(/승인 가드 훅.*없어 띄우지 않습니다/.test(out) && !/BG /.test(out), `가드 훅 없음 → 거부\n${out}`);
+  assert.ok(/BG /.test(out) && JSON.parse(fs.readFileSync(dst, 'utf8')).v === 3, `가드 훅 없어도 복사하고 띄움\n${out}`);
   fs.unlinkSync(localFile);
   fs.unlinkSync(dst);
   out = ps(['start', 'AB-qa']);
@@ -138,13 +138,15 @@ try {
   fs.unlinkSync(wtClaude);
   fs.renameSync(wtClaude + '.bak', wtClaude);
   assert.ok(/settings\.local\.json 를 복사하지 못해 띄우지 않습니다/.test(out) && !/BG /.test(out), `복사 실패 → 거부\n${out}`);
-  // rotate는 작업 폴더 준비가 실패하면 이전 세션을 멈추거나 지우지 않음
-  fs.writeFileSync(localFile, JSON.stringify({ v: 5 }));
+  // rotate는 작업 폴더 준비(settings.local.json 복사)가 실패하면 이전 세션을 멈추거나 지우지 않음
+  fs.renameSync(wtClaude, wtClaude + '.bak');
+  fs.writeFileSync(wtClaude, '');
   sessions([{ id: 'q0', name: 'AB-qa', kind: 'background', status: 'idle', pid: 5, startedAt: 1, sessionId: 'q0', cwd: wt('AB-qa') }]);
   out = ps(['rotate', 'AB-qa', 'none']);
-  assert.ok(/승인 가드 훅/.test(out) && !/STOP|RM |BG /.test(out), `rotate: 준비 실패면 이전 세션 그대로\n${out}`);
+  fs.unlinkSync(wtClaude);
+  fs.renameSync(wtClaude + '.bak', wtClaude);
+  assert.ok(/복사하지 못해 띄우지 않습니다/.test(out) && !/STOP|RM |BG /.test(out), `rotate: 준비 실패면 이전 세션 그대로\n${out}`);
   sessions([]);
-  fs.writeFileSync(localFile, local(4));
 
   // 5. pm·commit은 늘 저장소. roles를 적으면 그 역할만
   out = ps(['start', 'AB-commit']);
