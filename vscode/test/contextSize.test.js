@@ -46,7 +46,7 @@ const assistant = (inp, read, create, extra) => line({ type: 'assistant', messag
     fs.writeFileSync(path.join(proj, '.claude', 'wy-ops.json'), JSON.stringify({ pmRole: 'WY-pm', roles: [{ name: 'WY-qa', agent: true }, { name: 'WY-pm', agent: true }] })); // pm은 agent 값과 무관하게 pmRole로 뺀다
     const sid = '11111111-2222-3333-4444-555555555555';
     const input = { session_id: sid, transcript_path: t, cwd: proj, hook_event_name: 'Stop', stop_hook_active: false };
-    const agents = (name) => async () => [{ name, sessionId: sid }];
+    const agents = (name, kind = 'background') => async () => [{ name, sessionId: sid, kind }];
     const marker = hook.markerFile(require('../approvalStore').rootFor(proj), sid);
 
     const msg = await hook.check(input, { listAgents: agents('WY-qa') });
@@ -57,6 +57,21 @@ const assistant = (inp, read, create, extra) => line({ type: 'assistant', messag
     assert.strictEqual(await hook.check({ ...input, stop_hook_active: true }, { listAgents: agents('WY-qa') }), null, '훅이 이어 간 턴에는 다시 막지 않음');
     assert.strictEqual(await hook.check(input, { listAgents: agents('WY-pm') }), null, 'pm·역할 아닌 세션은 알리지 않음');
     assert.ok(fs.existsSync(marker), '역할이 아니어도 표시를 남겨 다시 확인하지 않음');
+    fs.rmSync(marker);
+    // 자율 운영(bypassPermissions, AUTO N5·N6): 역할은 스스로 저장·교체 요청, pm은 자기 교체 순서
+    const auto = { ...input, permission_mode: 'bypassPermissions' };
+    const roleMsg = await hook.check(auto, { listAgents: agents('WY-qa') });
+    assert.ok(roleMsg.includes('/wy-save-session(short-id WY-qa)') && roleMsg.includes('[세션 교체 요청] none') && roleMsg.includes('WY-pm에 SendMessage'), roleMsg);
+    fs.rmSync(marker);
+    const pmMsg = await hook.check(auto, { listAgents: agents('WY-pm') });
+    assert.ok(pmMsg && pmMsg.includes('start-pm <저장 경로|none> -Force') && pmMsg.includes('스스로 멈추지 마세요'), pmMsg);
+    assert.ok(pmMsg.indexOf('wy-save-session') < pmMsg.indexOf('start-pm') && pmMsg.indexOf('start-pm') < pmMsg.indexOf('옛 WY-pm을 stop'), '순서: save → start-pm → 새 pm이 옛 pm stop');
+    fs.rmSync(marker);
+    assert.strictEqual(await hook.check(auto, { listAgents: agents('WY-x') }), null, '역할 아닌 세션은 bypass여도 알리지 않음');
+    fs.rmSync(marker);
+    assert.strictEqual(await hook.check(auto, { listAgents: agents('WY-pm', 'interactive') }), null, '대화형 pm은 bypass여도 자기 교체 안내 없음');
+    fs.rmSync(marker);
+    assert.ok(!(await hook.check(auto, { listAgents: agents('WY-qa', 'interactive') })).includes('[세션 교체 요청] none'), '대화형 역할은 예전 문구');
     fs.rmSync(marker);
     await assert.rejects(hook.check(input, { listAgents: async () => { throw new Error('x'); } }));
     assert.ok(!fs.existsSync(marker), '목록을 못 읽으면 표시를 남기지 않음(다음 턴에 다시)');

@@ -2,6 +2,8 @@
 // 권한 카드 훅(OPS-02 ①, 운영 도구 구현 계획 B2-4)
 //   PermissionRequest: 확인 창이 뜰 상황이면 승인 센터에 권한 카드를 올리고, 결정을 기다려 허용·거부를 돌려준다.
 //   PermissionDenied: 분류기가 막은 명령을 할 일 카드(직접 실행)로 올린다. 이미 막힌 결정은 뒤집지 않는다.
+//   자율 운영(bypassPermissions) 백그라운드 세션의 PermissionRequest는 카드 없이 바로 거부하고 '다른 길을 찾거나 건너뛰고 계속'을 알린다(AUTO N1).
+//   PermissionDenied 훅 출력은 retry만 받아 문구를 세션에 넣을 수 없다 → 할 일 카드(기록)는 그대로 남긴다.
 // 카드는 백그라운드 세션(claude agents kind=background)만. 대화형·종류를 모르는 세션은 결정 없이 끝내 평소 확인 창으로.
 // 2026-10-07 실험: 훅 입력에 tool_use_id가 없다 → 결정 키는 sha1(session_id·tool_name·tool_input) 앞 16자.
 // 같은 명령을 다시 요청하면 앞 카드가 이미 결정·사용됐을 때 -2, -3…을 붙여 새 카드로 만든다.
@@ -79,6 +81,10 @@ function markUsed(p, id, body) {
   fs.writeFileSync(path.join(p.used, `${id}.json`), JSON.stringify({ id, at: new Date().toISOString(), ...body }) + '\n');
 }
 
+const AUTO_DENY =
+  '자율 운영 중이라 사람이 확인 창에 답할 수 없어 거부했습니다. 기다리지 말고 같은 일을 하는 다른 길(다른 명령·CLI·API·스크립트·대체 도구)을 찾으세요. ' +
+  '다른 길이 없으면 이 단계는 건너뛰고 무엇을 왜 건너뛰었는지 보고에 남긴 뒤 다음 일을 계속하세요.';
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 백그라운드 세션만 카드로 받는다. 대화형 세션은 사용자가 터미널 확인 창에 바로 답하므로,
@@ -87,6 +93,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function onPermissionRequest(input, root) {
   const session = sessionOf(input.session_id);
   if (!session || session.kind !== 'background') return null;
+  // 자율 운영(bypassPermissions, AUTO N1): 밤새 아무도 카드를 누르지 않으므로 카드 없이 바로 거부하고 다른 길을 안내한다
+  if (input.permission_mode === 'bypassPermissions') return { behavior: 'deny', message: AUTO_DENY };
   const p = store.ensureDirs(root);
   const key = keyOf(input);
   const { id, reuse } = pickId(p, key);

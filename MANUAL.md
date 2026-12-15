@@ -91,7 +91,7 @@ PC를 다시 켜면 백그라운드 세션은 모두 꺼져 있습니다. pm은 
 3. `session.ps1 rotate AB-backend1 <경로|none>` — 옛 세션을 멈추고 새 세션을 띄웁니다. 새 세션이 시작을 알리면 pm이 '멈춰 있는 동안 끝난 일'을 보냅니다.
 
 pm 자신(0.10.0부터 세션 현황 **[pm 교체]** 한 번):
-- 세션 현황 pm 줄에 '교체 권장'(컨텍스트가 `rotation.contextTokens` 이상, 기본 10만 토큰)이 뜨면 일이 끊기는 때에 [pm 교체]를 누릅니다. pm에 붙은 터미널('AB-pm 붙기')에 교체 문구가 들어가고, pm이 하던 턴을 마친 뒤 스스로 ① 진행 중인 것 저장(`/wy-save-session`) ② `start-pm latest -Force`로 새 pm ③ 이전 자신 멈춤을 합니다. pm 줄은 이 네 단계(마지막 ④ 새 터미널로 붙기)를 보여 주고, 끝나면 새 pm에 붙은 터미널을 엽니다. 창을 닫아도 교체는 계속되고, 다시 열면 이어서 보여 줍니다.
+- 세션 현황 pm 줄에 '교체 권장'(컨텍스트가 `rotation.contextTokens` 이상, 기본 10만 토큰)이 뜨면 일이 끊기는 때에 [pm 교체]를 누릅니다. pm에 붙은 터미널('AB-pm 붙기')에 교체 문구가 들어가고, pm이 하던 턴을 마친 뒤 스스로 ① 진행 중인 것 저장(`/wy-save-session`) ② `start-pm latest -Force`로 새 pm 까지 하고 기다립니다. ③ 이전 pm은 새 pm이 자기 시작을 확인한 뒤 멈춥니다(이전 pm이 먼저 멈추지 않음). pm 줄은 이 네 단계(마지막 ④ 새 터미널로 붙기)를 보여 주고, 끝나면 새 pm에 붙은 터미널을 엽니다. 창을 닫아도 교체는 계속되고, 다시 열면 이어서 보여 줍니다.
 - 한 단계가 늦으면(저장 10분, 그 뒤 단계 60초) 멈추고 무엇이 안 됐는지와 지금 상태(이전 pm이 살아 있는지)를 보여 줍니다. [다시 시도]는 실패한 단계부터, [기록 보기]는 교체 기록 파일을 엽니다. 여유 메모리가 `memory.blockFreeMB`(기본 500MB) 미만이면 교체를 시작하지 않습니다.
 - 터미널로 직접: pm에서 `/wy-save-session`(short-id는 pm 역할 이름) → `session.ps1 start-pm latest -Force`(백그라운드 pm이 이미 돌면 -Force 없이는 거부) → `session.ps1 attach <pm 역할>`로 새 pm에 붙고 이전 pm은 `claude.cmd stop <이전 id>`(PowerShell 실행 정책 때문에 `.cmd`로). `session.ps1 pm-cmd`가 이 순서를 출력합니다.
 

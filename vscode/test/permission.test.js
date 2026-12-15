@@ -49,6 +49,18 @@ const waitFor = async (f) => { for (let i = 0; i < 100 && !f(); i++) await new P
   await noCard(input('npm ci'), 'claude agents 실패');
   agentsOut = saved;
 
+  // 자율 운영(bypassPermissions) 백그라운드 세션: 카드 없이 바로 거부하고 다른 길·건너뛰기를 안내(AUTO N1)
+  {
+    const inp = { ...input('npm ci'), permission_mode: 'bypassPermissions' };
+    const t = Date.now();
+    const r = await hook.onPermissionRequest(inp, root);
+    assert.strictEqual(r.behavior, 'deny');
+    assert.ok(r.message.includes('다른 길') && r.message.includes('건너뛰'), r.message);
+    assert.ok(Date.now() - t < 500, '기다리지 않음');
+    assert.ok(!fs.existsSync(path.join(p.requests, `perm-${hook.keyOf(inp)}.json`)), '카드 없음');
+    await noCard({ ...input('npm ci', 'sess-pm'), permission_mode: 'bypassPermissions' }, 'bypass여도 대화형은 평소 확인 창');
+  }
+
   // 허용: 카드가 올라가고, 결정을 기다려 allow, used에 표시
   const id1 = `perm-${hook.keyOf(input('npm run build'))}`;
   const run1 = hook.onPermissionRequest(input('npm run build'), root);
