@@ -297,7 +297,7 @@ class ApprovalCenter {
       for (const r of state.pending) if (r.sessionId && ended.has(r.sessionId)) r.sessionEnded = true;
       state.alerts = [
         ...state.untrusted.map((id) => `출처 불명 결정: decisions/${id}.json — 승인 센터가 쓰지 않은 결정입니다. 위조일 수 있으니 확인하세요.`),
-        ...state.roleWarnings.map((w) => `커밋 세션 역할 누락: ${w.name}(${w.id || '?'})이 --agent ${w.name} 없이 실행 중입니다. 커밋이 가드 훅에 막히니 session.ps1 rotate ${w.name} none으로 세션을 교체하세요.`),
+        ...state.roleWarnings.map((w) => `커밋 세션 역할 누락: ${w.name}(${w.id || '?'})이 --agent ${w.name} 없이 실행 중입니다. 역할 파일(커밋 규칙)을 싣지 않은 채 돌고 있으니 session.ps1 rotate ${w.name} none으로 세션을 교체하세요.`),
       ];
       state.error = '';
       this.pendingRows = state.pending;

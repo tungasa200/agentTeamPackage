@@ -32,7 +32,7 @@
   let kinds = {};
   let routineKinds = [];
   let rolePrefix = ''; // 역할 이름의 프로젝트 접두어(wy-ops.json rolePrefix, 확장이 state로 넘김)
-  const ui = { view: 'inbox', filter: 'all', sel: null, rejecting: null, memo: null, files: false, keysFull: false, alertsOpen: false };
+  const ui = { view: 'inbox', filter: 'all', sel: null, rejecting: null, memo: null, files: null, keysFull: false, alertsOpen: false };
   const ALERTS_SHOWN = 2;
   const drafts = new Map(); // id → { answers, note, reason, ticks }
   const invalid = new Map(); // 결정 카드 id → 답하지 않은 질문 번호
@@ -281,7 +281,7 @@
       add('err', '출처 불명 결정', `decisions/${id}.json — 승인 센터가 쓰지 않은 결정입니다. 위조일 수 있으니 열어 확인하세요.`, ack);
     }
     for (const w of state.roleWarnings || []) {
-      add('', '커밋 세션 역할 누락', `${w.name}(${w.id || '?'})이 --agent ${w.name} 없이 실행 중입니다. 커밋이 가드 훅에 막히니 session.ps1 rotate ${w.name} none으로 세션을 교체하세요.`);
+      add('', '커밋 세션 역할 누락', `${w.name}(${w.id || '?'})이 --agent ${w.name} 없이 실행 중입니다. 역할 파일(커밋 규칙)을 싣지 않은 채 돌고 있으니 session.ps1 rotate ${w.name} none으로 세션을 교체하세요.`);
     }
     if (state.notice) add('', '옛 승인 폴더', state.notice);
     if (!box.childNodes.length) return null;
@@ -742,14 +742,16 @@
     if (r.branch) chips.append(chip('mono', r.branch, 'i-branch'));
     const list = r.files && r.files.length ? r.files : null;
     const commits = r.commits && r.commits.length ? r.commits : null;
+    // 목록 펼침: 고른 적 없으면(null) 푸시 카드만 펼친다. 아침 푸시 카드 한 장의 핵심이 밤사이 커밋 목록이다(D-49)
+    const open = ui.files == null ? r.kind === 'push' : ui.files;
     const toggle = (label, icon) => {
       const b = button('chip-btn', label, () => {
-        ui.files = !ui.files;
+        ui.files = !open;
         focusAfter = b.id;
         render();
       }, { icon, id: 'files-' + r.id });
       b.append(ico('i-down', 'i-s'));
-      b.setAttribute('aria-expanded', String(ui.files));
+      b.setAttribute('aria-expanded', String(open));
       b.setAttribute('aria-controls', 'files-list-' + r.id);
       return b;
     };
@@ -759,7 +761,7 @@
     else if (commits) chips.append(chip('', `커밋 ${commits.length}`, 'i-commit'));
     chips.append(r.verification ? chip('ok', '검증', 'i-check') : chip('warn', '검증 결과 없음', 'i-warn'));
     blk.append(chips);
-    if (ui.files && (list || commits)) {
+    if (open && (list || commits)) {
       const ul = el('ul', 'files');
       ul.id = 'files-list-' + r.id;
       if (commits) commits.forEach((c) => {
@@ -1117,7 +1119,7 @@
     if (ui.sel !== id) {
       ui.rejecting = null;
       ui.memo = null;
-      ui.files = false;
+      ui.files = null;
     }
     ui.sel = id;
     fresh.delete(id);

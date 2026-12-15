@@ -190,7 +190,7 @@ function readRequest(file, id) {
       relatedSessions: sessions(r.relatedSessions),
       createdAt: r.createdAt || null,
       title: text(r.title, 300),
-      detail: text(r.detail),
+      detail: text(r.detail, 8000), // 아침 푸시 카드는 밤사이 결정·손 필요·실패 목록을 여기 담는다(D-49)
       what: text(r.what),
       why: text(r.why),
       onClick: text(r.onClick, 500),
@@ -223,7 +223,7 @@ function readRequest(file, id) {
       ...base,
       branch: text(r.branch, 200),
       command: text(r.command, 1000),
-      commits: Array.isArray(r.commits) ? r.commits.slice(0, 50).map((c) => ({ hash: text(c && c.hash, 40), subject: text(c && c.subject, 300) })) : [],
+      commits: Array.isArray(r.commits) ? r.commits.slice(0, 200).map((c) => ({ hash: text(c && c.hash, 40), subject: text(c && c.subject, 300) })) : [],
       files: Array.isArray(r.files) ? r.files.slice(0, 200).map((f) => text(f, 300)) : [],
       fileCount: Number.isFinite(r.fileCount) ? r.fileCount : Array.isArray(r.files) ? r.files.length : null,
       verification: text(r.verification),
