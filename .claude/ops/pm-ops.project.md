@@ -22,13 +22,13 @@
 
 ### 4. 커밋 묶음
 - 제품 파일(lib·vscode·templates·install.ps1·package.json)은 배포 전에 모두 커밋되어 있어야 한다. deploy는 HEAD를 복사한다.
-- 커밋은 태스크 하나에 하나, 카드 없이 한다. 푸시는 아침 카드 한 장으로 모은다(배포 묶음이 있으면 배포 전에 푸시).
+- 커밋은 태스크 하나에 하나, 카드 없이 한다. 푸시는 태스크 하나가 끝나 최종 커밋되면 카드 한 장으로 올린다(배포 묶음이 있으면 배포 전에 푸시).
 
 ### 6-1. 세션
-- 승인 카드(아침 푸시·할 일)는 Write 도구로 쓰고, 쓴 직후 `./vscode/approvalStore.js`의 `readRequest(파일, id)`로 `broken`이 없는지 확인한 뒤 알린다.
+- 승인 카드(푸시·할 일)는 Write 도구로 쓰고, 쓴 직후 `./vscode/approvalStore.js`의 `readRequest(파일, id)`로 `broken`이 없는지 확인한 뒤 알린다.
 - 멈춘 세션을 `session.ps1 start <역할> "지시"`로 다시 띄우면 새 id 복사본이 뜨고 옛 id는 blocked로 남는다. 기능 문제는 없다.
 - 스크립트와 안내 명령은 `claude.cmd`로 부른다(기본 실행 정책에서 claude.ps1이 막힘).
 
 ### 7. 단계 마무리
-- 배포 관문(매 배포, 사용자 카드 없음 D-49): 제품 파일 커밋·OPS-review 문서 대조 → `install.ps1 gate --also <erp 폴더>` 한 번(메모리 → HEAD 사본 전체 시험 → 직전 설치본 기록 → deploy → gen → setup --yes → doctor 두 저장소. 실패하면 직전 설치본으로 rollback하고 gen·setup은 다시 돌리지 않는다, E9. gen·setup은 이 저장소에만 하고 erp는 doctor만, D-50) → 결과 JSON(`~/.claude/wy-ops-reports/gate-*.json`)을 아침 보고에 옮기고 진행현황 갱신. 결과가 `rolled-back`이면 바뀐 생성물 revert를 OPS-commit에 요청하고, `deferred`(메모리 부족)면 나중에 다시 돌린다. `deployed-unchecked`(배포 전 doctor를 못 읽어 새 FAIL인지 모름)면 notes의 FAIL을 확인해 아침 보고 '손 필요'에 올린다.
+- 배포 관문(매 배포, 사용자 카드 없음 D-49): 제품 파일 커밋·OPS-review 문서 대조 → `install.ps1 gate --also <erp 폴더>` 한 번(메모리 → HEAD 사본 전체 시험 → 직전 설치본 기록 → deploy → gen → setup --yes → doctor 두 저장소. 실패하면 직전 설치본으로 rollback하고 gen·setup은 다시 돌리지 않는다, E9. gen·setup은 이 저장소에만 하고 erp는 doctor만, D-50) → 결과 JSON(`~/.claude/wy-ops-reports/gate-*.json`)을 태스크 끝 보고(푸시 카드 본문)에 옮기고 진행현황 갱신. 결과가 `rolled-back`이면 바뀐 생성물 revert를 OPS-commit에 요청하고, `deferred`(메모리 부족)면 나중에 다시 돌린다. `deployed-unchecked`(배포 전 doctor를 못 읽어 새 FAIL인지 모름)면 notes의 FAIL을 확인해 태스크 끝 보고 '손 필요'에 올린다.
 - deploy·rollback·setup·gen은 세션이 직접 실행하는 단계(H7, A2)가 오기 전까지 사용자가 터미널에서 실행하는 할 일 카드(명령 순서를 steps에)로 올리고, 세션은 결과를 읽기만으로 확인한다.
