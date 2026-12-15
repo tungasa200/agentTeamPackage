@@ -102,7 +102,7 @@ function fakeRun(status = () => 0) {
   assert.deepStrictEqual(fs.readdirSync(tmpdir), []);
 }
 
-// codeIsRemoteCli(KI-10): where 첫 줄이 VS Code 서버의 remote-cli면 참. 데스크톱 code가 먼저거나 where 실패면 거짓
+// localCode(KI-10): where 첫 줄이 remote-cli가 아니면 'code', remote-cli면 목록의 데스크톱 code.cmd, 그것도 없으면 null
 {
   const where = (stdout, status = 0) => (cmd, args) => {
     assert.deepStrictEqual([cmd, args], ['where', ['code']]);
@@ -110,21 +110,29 @@ function fakeRun(status = () => 0) {
   };
   const REMOTE = 'C:\\Users\\me\\.vscode-server\\bin\\abc\\bin\\remote-cli\\code.cmd';
   const DESKTOP = 'C:\\Users\\me\\AppData\\Local\\Programs\\Microsoft VS Code\\bin\\code.cmd';
-  assert.strictEqual(t.codeIsRemoteCli(where(`${REMOTE}\r\n${DESKTOP}\r\n`)), true);
-  assert.strictEqual(t.codeIsRemoteCli(where(`${DESKTOP}\r\n${REMOTE}\r\n`)), false, '데스크톱 code가 먼저면 로컬에 깔린다');
-  assert.strictEqual(t.codeIsRemoteCli(where(`${DESKTOP}\r\n`)), false);
-  assert.strictEqual(t.codeIsRemoteCli(where('', 1)), false);
+  assert.strictEqual(t.localCode(where(`${REMOTE}\r\n${DESKTOP}\r\n`)), DESKTOP);
+  assert.strictEqual(t.localCode(where(`${REMOTE}\r\n`)), null);
+  assert.strictEqual(t.localCode(where(`${DESKTOP}\r\n${REMOTE}\r\n`)), 'code', '데스크톱 code가 먼저면 그대로');
+  assert.strictEqual(t.localCode(where('', 1)), 'code');
 }
 
-// install skipLocal: 로컬은 code를 부르지 않고 skipped, 서버 쪽은 그대로 설치
+// install localCmd: 로컬은 그 code로 부르고 서버 쪽은 'code'. null이면 로컬은 skipped(최신이면 same), 서버 쪽은 그대로 설치
 {
   const h = home();
   fs.mkdirSync(t.serverRoot(h));
-  const { run, calls } = fakeRun();
-  const r = t.install({ stubHash: 'new', stubDir, run, home: h, skipLocal: true, tmpdir: fs.mkdtempSync(path.join(tmp, 'v')) });
+  let { run, calls } = fakeRun();
+  let r = t.install({ stubHash: 'new', stubDir, run, home: h, localCmd: 'D:\\vsc\\code.cmd', tmpdir: fs.mkdtempSync(path.join(tmp, 'v')) });
+  assert.deepStrictEqual(r.map((x) => [x.name, x.state]), [['local', 'installed'], ['server', 'installed']]);
+  assert.deepStrictEqual(calls.map((c) => c.cmd), ['D:\\vsc\\code.cmd', 'code']);
+  ({ run, calls } = fakeRun());
+  r = t.install({ stubHash: 'new', stubDir, run, home: h, localCmd: null, tmpdir: fs.mkdtempSync(path.join(tmp, 'v')) });
   assert.deepStrictEqual(r.map((x) => [x.name, x.state]), [['local', 'skipped'], ['server', 'installed']]);
-  assert.strictEqual(calls.length, 1);
-  assert.strictEqual(calls[0].args[0], '--extensions-dir');
+  assert.deepStrictEqual(calls.map((c) => c.args[0]), ['--extensions-dir']);
+  const h2 = home();
+  plant(t.localDir(h2), 'new');
+  ({ run, calls } = fakeRun());
+  r = t.install({ stubHash: 'new', stubDir, run, home: h2, localCmd: null, tmpdir: tmp });
+  assert.deepStrictEqual(r.map((x) => x.state), ['same'], '로컬이 이미 최신이면 건너뜀이 아님');
 }
 
 // serverStubState: doctor용
