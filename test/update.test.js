@@ -126,7 +126,7 @@ try {
   write(sfile, '{ broken');
   assert.ok(updateSettings({ project }).broken && fs.readFileSync(sfile, 'utf8') === '{ broken', '깨진 JSON은 건드리지 않음');
 
-  // 8. 옛 승인 운영 정리(D-58): settings.local.json의 승인 가드 훅·옛 deny만 지우고, 역할 원본은 패키지 옛 글과 똑같은 줄만 지운다
+  // 8. 옛 승인 운영 정리(D-58): settings.local.json의 승인 가드 훅만 지우고(옛 deny는 사용자 몫, D-59), 역할 원본은 패키지 옛 글과 똑같은 줄만 지운다
   const retired = require('../templates/role-rules/retired.json');
   const oldCommit = retired.lines.find((x) => x.includes('커밋·푸시도 매번 카드 승인') && x.includes('대기 루프')).replace(/\{\{prefix\}\}/g, 'SB-');
   const oldPm = retired.lines.find((x) => x.includes('결정)은 승인 센터 카드로')).replace(/\{\{prefix\}\}/g, 'SB-');
@@ -148,7 +148,8 @@ try {
   const m1 = migrate({ project });
   const s = JSON.parse(fs.readFileSync(local, 'utf8'));
   assert.deepStrictEqual(s.hooks, { PreToolUse: [{ matcher: 'Bash', hooks: [mine] }] }, '가드만 빠지고 사용자 훅·빈 묶음 정리');
-  assert.deepStrictEqual(s.permissions, { allow: ['Bash(git status)'], deny: ['Bash(rm -rf /)'] }, '옛 deny만 빠짐, allow 그대로');
+  assert.deepStrictEqual(s.permissions, { allow: ['Bash(git status)'], deny: [oldDeny, 'Bash(rm -rf /)'] }, '옛 deny·allow 그대로(D-59)');
+  assert.ok(!m1.settings.some((c) => c.type === 'deny-remove'), 'deny 지우기 없음');
   assert.ok(!('defaultMode' in s.permissions), 'bypassPermissions를 켜지 않음(D-53)');
   assert.ok(m1.bak && fs.existsSync(m1.bak), '백업');
   assert.strictEqual(fs.readFileSync(commitSrc, 'utf8'), ['---', 'description: 커밋 전담.', '---', '- 첫 줄', userLine, '- 끝 줄', ''].join('\r\n'), '똑같은 옛 줄만 지우고 고친 줄·CRLF는 그대로');
